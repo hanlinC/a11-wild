@@ -201,12 +201,15 @@ export class OutreachStore {
         { ifNotExists: true },
       );
     if (await take()) return true;
-    const existing = await this.table.get<Item & { prospectId?: string; at?: string }>(FIRST_CONTACTS, contactKey);
+    const existing = await this.table.get<Item & { prospectId?: string; day?: string; at?: string }>(FIRST_CONTACTS, contactKey);
     if (!existing) return take();
     if (!existing.at || this.now().getTime() - Date.parse(existing.at) < HOLD_MS) return false;
     // Only reclaim if the previous holder never saved its step-0 send.
     if (existing.prospectId && (await this.table.get(PK, sendKey(existing.prospectId, 0)))) return false;
-    return (await this.table.delete(FIRST_CONTACTS, contactKey, { ifEquals: { attribute: "at", value: existing.at } })) && take();
+    if (!(await this.table.delete(FIRST_CONTACTS, contactKey, { ifEquals: { attribute: "at", value: existing.at } }))) return false;
+    // The orphaned claim held a daily slot from takePlace() that was never returned; give it back once.
+    if (existing.day) await this.givePlace(existing.day);
+    return take();
   }
 
   /** Releases a contact's first-message claim only when it belongs to this prospect and day. */

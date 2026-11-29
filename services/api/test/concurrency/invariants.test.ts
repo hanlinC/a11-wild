@@ -174,13 +174,16 @@ describe("concurrency invariants", () => {
     expect(second.already).toBe(false);
     expect(await store.placesTaken("2026-11-29")).toBe(1);
 
-    // An orphaned contact claim (process died before putSend) is reclaimed after 60s.
+    // An orphaned contact claim (process died before putSend) is reclaimed after 60s and returns its leaked daily slot.
     let t = Date.parse("2026-11-29T10:00:00.000Z");
     const store2 = new OutreachStore(new MemoryTable(), () => new Date(t));
+    expect(await store2.takePlace("2026-11-29", 5)).toBe(true);
     expect(await store2.claimContactFirst("W#6591234567", "00001", "2026-11-29")).toBe(true);
     expect(await store2.claimContactFirst("W#6591234567", "00002", "2026-11-29")).toBe(false);
     t += 61_000;
+    expect(await store2.takePlace("2026-11-29", 5)).toBe(true);
     expect(await store2.claimContactFirst("W#6591234567", "00002", "2026-11-29")).toBe(true);
+    expect(await store2.placesTaken("2026-11-29")).toBe(1);
   });
 
   it("PackStore: setCurrent and relink never overwrite each other's fields", async () => {
