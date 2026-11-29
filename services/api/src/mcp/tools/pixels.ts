@@ -139,7 +139,7 @@ export function pixelTools({ pixels }: { pixels: PixelService }): ToolDefinition
     defineTool({
       name: "pick_check",
       description:
-        "Measures whether a full-size final (or its repair) kept the scene, product placement, props, backdrop and crop of the draft the owner picked, within 5% changed area. Free. Run it on every bare final (and after any repair of a final), before photo_finish. A fail is saved on the picture as D12, and only a later pass on the same picture clears it. In a client batch D12 rejects the final; in an outreach batch it warns the owner beside the ad. The reply is a job: pixel_status gives the measure.",
+        "Measures whether a full-size final (or its repair) kept the scene, product placement, props, backdrop and crop of the draft the owner picked (<= 5% changed area and >= 0.85 correlation). Free. Run it on every bare final (and after any repair of a final), before photo_finish. A fail is saved on the picture as D12, and only a later pass on the same picture clears it. In a client batch D12 rejects the final; in an outreach batch it warns the owner beside the ad. The reply is a job: pixel_status gives the measure.",
       input: {
         batchId: id,
         imageId: id.describe("A final, or a repair of a final."),

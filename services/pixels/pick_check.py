@@ -7,8 +7,9 @@ resolution and grain differences. Checks two things:
      be <= `tolerance` (default 0.05). Keeping raw RGB catches replaced
      backdrops while tolerating mild global exposure/white-balance shifts.
   2. Mean-centred normalized cross-correlation (NCC) must be >= `min_ncc`
-     (default 0.95). This catches moved low-contrast objects whose per-pixel
-     delta stays under `diff`.
+     (default 0.85). This catches moved low-contrast objects whose per-pixel
+     delta stays under `diff`, while allowing mild highlight clipping on
+     bright-on-bright studio shots.
 
 Exits 0 on pass, 1 on fail.
 """
@@ -22,7 +23,7 @@ COMPARE_SIZE = (128, 160)
 BLUR_RADIUS = 1.5
 DEFAULT_DIFF = 0.12
 DEFAULT_TOLERANCE = 0.05
-DEFAULT_MIN_NCC = 0.95
+DEFAULT_MIN_NCC = 0.85
 
 
 def _prepare(path):
@@ -53,7 +54,7 @@ def main(argv=None):
     parser.add_argument("--final", required=True, help="Path to the bare final (or its repair).")
     parser.add_argument("--tolerance", type=float, default=DEFAULT_TOLERANCE, help="Max allowed changed share (default 0.05).")
     parser.add_argument("--diff", type=float, default=DEFAULT_DIFF, help="Per-channel difference threshold (default 0.12).")
-    parser.add_argument("--min-ncc", type=float, default=DEFAULT_MIN_NCC, help="Min allowed structural correlation (default 0.95).")
+    parser.add_argument("--min-ncc", type=float, default=DEFAULT_MIN_NCC, help="Min allowed structural correlation (default 0.85).")
     args = parser.parse_args(argv)
 
     changed, ncc = measure(args.draft, args.final, diff=args.diff)

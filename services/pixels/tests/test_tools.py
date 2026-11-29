@@ -1083,9 +1083,20 @@ class PickCheckTests(unittest.TestCase):
         self.assertEqual(code, 1, log)
         self.assertIn("FAIL at 5%", log)
 
+    def test_bright_highlight_clipping_still_passes(self):
+        # Mild exposure lift (+12/255) that clips near-white highlights must still pass an unchanged layout.
+        w, h = 1024, 1280
+        draft_arr = np.full((h, w, 3), (244, 240, 234), dtype=np.float32)
+        draft_arr[200:500, 150:874] = (252, 250, 246)
+        draft_arr[550:1050, 320:704] = (224, 218, 210)
+        final_arr = np.clip(draft_arr + 12.0, 0, 255)
+        code, log = self.check("--draft", self.save("clip_a.png", draft_arr), "--final", self.save("clip_b.png", final_arr))
+        self.assertEqual(code, 0, log)
+        self.assertIn("PASS at 5%", log)
+
     def test_moved_low_contrast_product_fails_on_correlation(self):
         # Regression: a low-contrast product moving across the frame stays below the 0.12 RGB delta threshold,
-        # so structural correlation (NCC < 0.95) must reject it.
+        # so structural correlation (NCC < 0.85) must reject it.
         w, h = 1024, 1280
         draft_arr = np.full((h, w, 3), (220, 215, 205), dtype=np.float32)
         draft_arr[400:800, 100:400] = (198, 193, 183)
