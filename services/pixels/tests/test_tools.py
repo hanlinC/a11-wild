@@ -1027,5 +1027,51 @@ class CapCheck(Tmp):
         self.assertIn("not inside the box", exit_message(
             self.check, "--render", self.bottle(0), "--box", "40,60,360,650", "--split", "700"))
 
+
+class PickCheckTests(unittest.TestCase):
+    def setUp(self):
+        import pick_check
+        self.pick_check = pick_check
+        self.dir = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def save(self, name, arr):
+        path = os.path.join(self.dir.name, name)
+        Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).save(path)
+        return path
+
+    def scene(self, size=(1024, 1280)):
+        w, h = size
+        arr = np.full((h, w, 3), (242, 236, 226), dtype=np.float32)
+        arr[int(h * 0.3):int(h * 0.8), int(w * 0.25):int(w * 0.75)] = (180, 60, 45)
+        return arr
+
+    def check(self, *args):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = self.pick_check.main(list(args))
+        return code, buf.getvalue().strip()
+
+    def test_faithful_upscale_and_mild_exposure_shift_pass(self):
+        draft = self.save("draft.png", self.scene((1024, 1280)))
+        final = self.save("final.png", self.scene((1536, 1920)) + 14.0)
+        code, log = self.check("--draft", draft, "--final", final)
+        self.assertEqual(code, 0, log)
+        self.assertIn("PASS at 5%", log)
+
+    def test_added_props_and_backdrop_change_fail(self):
+        draft = self.save("draft.png", self.scene((1024, 1280)))
+        drifted = self.scene((1536, 1920))
+        # Invented flowers, plate and cloth covering ~20% of the picture
+        drifted[100:600, 50:600] = (40, 120, 60)
+        drifted[1300:1850, 900:1450] = (60, 70, 150)
+        final = self.save("drifted.png", drifted)
+        code, log = self.check("--draft", draft, "--final", final)
+        self.assertEqual(code, 1, log)
+        self.assertIn("FAIL at 5%", log)
+
+
 if __name__ == "__main__":
     sys.exit(unittest.main())
