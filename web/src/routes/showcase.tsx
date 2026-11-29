@@ -461,10 +461,9 @@ export function Showcase() {
           onSaved={(updated) => {
             setEditing(null);
             if (page) {
-              setValue({
-                ...page,
-                items: page.items.map((entry) => (entry.id === updated.id ? updated : entry)),
-              });
+              const next = page.items.map((entry) => (entry.id === updated.id ? updated : entry));
+              setValue({ ...page, items: next });
+              if (brand !== "all" && !next.some((entry) => entry.brand === brand)) setBrand("all");
             }
           }}
         />
