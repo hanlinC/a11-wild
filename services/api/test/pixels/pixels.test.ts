@@ -914,6 +914,12 @@ describe("repairs, the finish and the food crop", () => {
     const passed = await run("pick_check", { imageId: finalImage.id });
     expect(passed.value).toMatchObject({ status: "done", passed: true });
     expect((await studio.services.checks.get(batchId, finalImage.id))?.items).toEqual([]);
+
+    // A repair made to the picked draft after the final was rendered does not shift the final's baseline.
+    studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
+    await studio.services.images.add({ batchId, kind: "swap", ideaId: "idea-1", fromId: draftId, rootId: draftId, key: `batches/${batchId}/repairs/post-final.png` });
+    await run("pick_check", { imageId: finalImage.id });
+    expect(studio.pixels.events.at(-1)!.input).toEqual({ draftKey: draftImage.key, renderKey: finalImage.key });
   });
 });
 

@@ -261,7 +261,7 @@ export class PixelService {
       throw new Refusal("pick_check measures a final (or its repair) against the draft the owner picked.");
     }
     const draft = await this.deps.images.get(input.batchId, root.fromId);
-    const picked = countedOf(draft, all);
+    const picked = countedOf(draft, all.filter((entry) => entry.createdAt <= root.createdAt));
     return this.start("pick_check", input.batchId, { draftKey: picked.key, renderKey: image.key }, { imageId: image.id });
   }
 
