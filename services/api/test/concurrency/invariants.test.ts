@@ -35,6 +35,23 @@ describe("concurrency invariants", () => {
     const after = await ledger.summary("b-1");
     expect(after.monthUsd).toBe(4);
     expect(after.batchUsd).toBe(4);
+
+    // If a counter update fails during release, the line rolls back to "reserved" so a retry completes the refund.
+    const r3 = await ledger.reserve({ service: "fal", kind: "render", ref: "img-3", batchId: "b-1", usd: 5 });
+    const origAdd = table.add.bind(table);
+    let failedOnce = false;
+    table.add = (async (pk, sk, attr, amount, opts) => {
+      if (!failedOnce && pk === "BATCH#b-1" && amount < 0) {
+        failedOnce = true;
+        throw new Error("transient dynamo error");
+      }
+      return origAdd(pk, sk, attr, amount, opts);
+    }) as typeof table.add;
+    await expect(ledger.release(r3)).rejects.toThrow("transient dynamo error");
+    await ledger.release(r3);
+    const recovered = await ledger.summary("b-1");
+    expect(recovered.monthUsd).toBe(4);
+    expect(recovered.batchUsd).toBe(4);
   });
 
   it("SpendGate.approve: refuses instead of overwriting a concurrent higher estimate back down", async () => {
@@ -156,6 +173,14 @@ describe("concurrency invariants", () => {
     const second = await seq.send(loserId, { step: 0, title: 0 });
     expect(second.already).toBe(false);
     expect(await store.placesTaken("2026-11-29")).toBe(1);
+
+    // An orphaned contact claim (process died before putSend) is reclaimed after 60s.
+    let t = Date.parse("2026-11-29T10:00:00.000Z");
+    const store2 = new OutreachStore(new MemoryTable(), () => new Date(t));
+    expect(await store2.claimContactFirst("W#6591234567", "00001", "2026-11-29")).toBe(true);
+    expect(await store2.claimContactFirst("W#6591234567", "00002", "2026-11-29")).toBe(false);
+    t += 61_000;
+    expect(await store2.claimContactFirst("W#6591234567", "00002", "2026-11-29")).toBe(true);
   });
 
   it("PackStore: setCurrent and relink never overwrite each other's fields", async () => {
@@ -173,15 +198,21 @@ describe("concurrency invariants", () => {
     };
     await packs.create(pack);
 
-    // Read pack before relink, then relink to hash-new, then update current to 2 via setCurrent.
-    await packs.relink(pack, "hash-new");
+    // Direction 1: setCurrent advances to v2, then a stale relink (holding v1 snapshot) runs — must preserve current=2.
     await packs.setCurrent(pack.id, 2);
+    await packs.relink(pack, "hash-new");
 
-    const saved = await packs.get(pack.id);
-    expect(saved?.tokenHash).toBe("hash-new");
-    expect(saved?.current).toBe(2);
+    const afterRelink = await packs.get(pack.id);
+    expect(afterRelink?.tokenHash).toBe("hash-new");
+    expect(afterRelink?.current).toBe(2);
     expect(await packs.byHash("hash-old")).toBeUndefined();
     expect((await packs.byHash("hash-new"))?.current).toBe(2);
+
+    // Direction 2: setCurrent advances to v3 after relink — must preserve tokenHash="hash-new".
+    await packs.setCurrent(pack.id, 3);
+    const afterSetCurrent = await packs.get(pack.id);
+    expect(afterSetCurrent?.tokenHash).toBe("hash-new");
+    expect(afterSetCurrent?.current).toBe(3);
   });
 
   it("ClientApprovals.approve: never revives a revoked or forgotten client after a concurrent read", async () => {
