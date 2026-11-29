@@ -385,6 +385,7 @@ describe("a11-wild end-to-end browser verification", () => {
       await page.goto(`${baseUrl}/clients`, { waitUntil: "networkidle" });
       await page.getByRole("link", { name: /full pack history and ad results/i }).click();
       await page.waitForURL(`${baseUrl}/packs`);
+      await page.getByText(/seaweed crisps/i).first().waitFor({ state: "visible" });
       await page.goto(`${baseUrl}/calibration`, { waitUntil: "networkidle" });
       await page.waitForURL(`${baseUrl}/taste#calibration`);
       await page.getByText("Critic calibration").waitFor({ state: "visible" });
@@ -406,7 +407,7 @@ describe("a11-wild end-to-end browser verification", () => {
       expect(overflow).toBe(false);
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
-      return "Verified skip link, dynamic titles, Brands search, /packs->/clients & /calibration->/taste merges, Spend campaign bar, wordmark home link, and zero 390px mobile overflow";
+      return "Verified skip link, dynamic titles, Brands search, /clients->/packs history & /calibration->/taste merges, Spend campaign bar, wordmark home link, and zero 390px mobile overflow";
     });
   });
 
