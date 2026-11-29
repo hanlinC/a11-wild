@@ -381,9 +381,10 @@ describe("a11-wild end-to-end browser verification", () => {
       await page.getByRole("button", { name: /keep it/i }).click();
       await page.getByRole("status").filter({ hasText: "Brand choice saved" }).waitFor({ state: "visible" });
 
-      // Merged routes: /packs redirects owners to /clients; /calibration redirects to /taste#calibration.
-      await page.goto(`${baseUrl}/packs`, { waitUntil: "networkidle" });
-      await page.waitForURL(`${baseUrl}/clients`);
+      // Merged nav: /clients links to full /packs history & results; /calibration redirects to /taste#calibration.
+      await page.goto(`${baseUrl}/clients`, { waitUntil: "networkidle" });
+      await page.getByRole("link", { name: /full pack history and ad results/i }).click();
+      await page.waitForURL(`${baseUrl}/packs`);
       await page.goto(`${baseUrl}/calibration`, { waitUntil: "networkidle" });
       await page.waitForURL(`${baseUrl}/taste#calibration`);
       await page.getByText("Critic calibration").waitFor({ state: "visible" });
@@ -463,11 +464,16 @@ describe("a11-wild end-to-end browser verification", () => {
   });
 
   it("5. unauthenticated client opens /c/<token> pack link, sees top overview + copy buttons, and gets toast on comment", async () => {
-    await runScenario("Unauthenticated Client Pack portal", "05-client-pack.png", undefined, async (page) => {
+    await runScenario("Unauthenticated Client Pack portal", "05-client-pack.png", undefined, async (page, context) => {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseUrl });
       await page.goto(`${baseUrl}${packPath}`, { waitUntil: "networkidle" });
       await page.getByText("3 ads ready").waitFor({ state: "visible" });
       await page.getByText("The skin, done right").first().waitFor({ state: "visible" });
-      expect(await page.getByRole("button", { name: /^copy ad name$/i }).count()).toBeGreaterThanOrEqual(1);
+      const firstAdName = await page.locator("code").first().innerText();
+      await page.getByRole("button", { name: /^copy ad name$/i }).first().click();
+      await page.getByRole("status").filter({ hasText: "Ad name copied" }).waitFor({ state: "visible" });
+      const copiedText = await page.evaluate(() => navigator.clipboard.readText());
+      expect(copiedText).toBe(firstAdName);
       const loadedImages = await page.evaluate(() =>
         Array.from(document.querySelectorAll("img")).filter((img) => img.complete && img.naturalWidth > 0).length,
       );
@@ -482,7 +488,7 @@ describe("a11-wild end-to-end browser verification", () => {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       expect(overflow).toBe(false);
       await page.setViewportSize({ width: 1280, height: 800 });
-      return `Opened ${packPath} without sign-in; verified top overview bar, one-click Copy buttons, ${loadedImages} real pack images, Comment sent toast, and zero 390px mobile overflow`;
+      return `Opened ${packPath} without sign-in; verified top overview bar, clipboard Copy (${firstAdName}) + toast, ${loadedImages} real pack images, Comment sent toast, and zero 390px mobile overflow`;
     });
   });
 });

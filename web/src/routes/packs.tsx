@@ -1,10 +1,9 @@
 import type { AdResult, PackSummary } from "@a11-wild/shared";
-import { Link, Navigate } from "react-router";
+import { Link } from "react-router";
 import { Loading, OutLink } from "@/components/loading";
 import { Card, Empty, Fold, PageHeader, Section, Step } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
-import { useMe } from "@/lib/session";
 import { useLoad } from "@/lib/use-load";
 import { when } from "@/lib/when";
 import { Zoom } from "@/components/viewer";
@@ -20,10 +19,7 @@ const UPLOAD_STATE = {
 } as const;
 
 export function Packs() {
-  const isOwner = useMe().role === "owner";
   const { value: packs, error, signedOut, reload } = useLoad(api.packs);
-
-  if (isOwner) return <Navigate to="/clients" replace />;
 
   return (
     <>

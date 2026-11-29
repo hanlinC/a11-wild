@@ -1,5 +1,6 @@
 import { CHANGE_STATUSES, type ChangeStatus, type OwnerClient, type OwnerClientPack, type PackComment, type UploadTable } from "@a11-wild/shared";
 import { useCallback, useState } from "react";
+import { Link as RouterLink } from "react-router";
 import { Loading, OutLink } from "@/components/loading";
 import { Card, Empty, Fold, PageHeader, Section, Step } from "@/components/page";
 import { Banner, BannerTitle } from "@/components/ui/banner";
@@ -70,7 +71,15 @@ export function Clients() {
           </ul>
         </Section>
       ) : null}
-      <Section title="Clients" count={clients.length}>
+      <Section
+        title="Clients"
+        count={clients.length}
+        mark={
+          <RouterLink to="/packs" className="text-caption text-muted-foreground underline underline-offset-4 hover:text-foreground">
+            Full pack history and ad results
+          </RouterLink>
+        }
+      >
         {clients.length === 0 ? (
           <Empty>A brand appears here when it has a pack or a client link.</Empty>
         ) : (

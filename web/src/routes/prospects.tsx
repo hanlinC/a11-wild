@@ -61,6 +61,11 @@ export function Prospects() {
         <Loading error={error} signedOut={signedOut} onRetry={() => void reload()} />
       ) : (
         <>
+          {error ? (
+            <div className="mb-4">
+              <Loading error={error} signedOut={signedOut} onRetry={() => void reload()} />
+            </div>
+          ) : null}
           <Section
             title="Brands"
             count={page.rows.length}

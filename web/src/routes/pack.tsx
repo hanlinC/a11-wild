@@ -1,6 +1,6 @@
 import { CHANGE_KINDS, COMMENT_MAX_CHARS, type ChangeKind, type ChangeRequest, type PackFormat, type PackView, type ShownComment, UPLOAD_MAX_BYTES, UPLOAD_TYPES, type UploadType } from "@a11-wild/shared";
 import { Check, Copy } from "lucide-react";
-import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useState } from "react";
 import { useParams } from "react-router";
 import { FIELD } from "@/components/canon-card";
 import { Loading, OutLink } from "@/components/loading";
@@ -100,6 +100,7 @@ const unique = (items: string[]): string[] => [...new Set(items)];
  * `lead` is the short welcome under the ads; a page of several packs says it once.
  */
 export function PackBody({ pack, door, lead = true }: { pack: PackView; door: string; lead?: boolean }) {
+  const baseId = useId();
   const [added, setAdded] = useState<Shown[]>([]);
   const [large, setLarge] = useState<number>();
   const { download, failed } = useDownload(door);
@@ -125,13 +126,13 @@ export function PackBody({ pack, door, lead = true }: { pack: PackView; door: st
               {openRequestCount > 0 ? ` · ${openRequestCount} ${openRequestCount === 1 ? "change request" : "change requests"} open` : ""}
             </p>
             <nav aria-label="Pack sections" className="flex flex-wrap gap-3 text-caption">
-              <a href="#launch-plan" className="underline underline-offset-4 hover:text-foreground">
+              <a href={`#${baseId}-launch-plan`} className="underline underline-offset-4 hover:text-foreground">
                 Launch plan
               </a>
-              <a href="#pack-comments" className="underline underline-offset-4 hover:text-foreground">
+              <a href={`#${baseId}-comments`} className="underline underline-offset-4 hover:text-foreground">
                 Comments
               </a>
-              <a href="#send-results" className="underline underline-offset-4 hover:text-foreground">
+              <a href={`#${baseId}-results`} className="underline underline-offset-4 hover:text-foreground">
                 Send results
               </a>
             </nav>
@@ -164,14 +165,14 @@ export function PackBody({ pack, door, lead = true }: { pack: PackView; door: st
             <Label hint="Paste it into Ads Manager exactly. It lets us match your results to this ad.">Ad name</Label>
             <div className="flex flex-wrap items-center gap-2">
               <code className="rounded bg-muted px-1.5 py-px font-sans font-semibold break-all">{ad.adName}</code>
-              <CopyButton text={ad.adName} label="Ad name" />
+              {example ? null : <CopyButton text={ad.adName} label="Ad name" />}
             </div>
             <Label hint={'Pick one. The first 125 characters show before "See more".'}>Text above the picture</Label>
-            <Options items={ad.meta.variants.map((variant) => variant.primary)} label="Primary text" />
+            <Options items={ad.meta.variants.map((variant) => variant.primary)} label="Primary text" copyable={!example} />
             <Label hint="Pick one.">Headline</Label>
-            <Options items={ad.meta.variants.map((variant) => variant.headline)} label="Headline" />
+            <Options items={ad.meta.variants.map((variant) => variant.headline)} label="Headline" copyable={!example} />
             <Label>Description and button</Label>
-            <Options items={ad.meta.variants.map((variant) => variant.description)} label="Description" />
+            <Options items={ad.meta.variants.map((variant) => variant.description)} label="Description" copyable={!example} />
             <p>Button: {unique(ad.meta.variants.map((variant) => variant.cta)).join(" or ")}</p>
             <Label>Why we made this ad</Label>
             <p>{ad.why}</p>
@@ -196,7 +197,7 @@ export function PackBody({ pack, door, lead = true }: { pack: PackView; door: st
         </Viewer>
       )}
       {example ? <p className="mt-4 text-caption text-muted-foreground">{example.note}</p> : null}
-      <div id="launch-plan">
+      <div id={`${baseId}-launch-plan`}>
         <Section title="Launch plan">
           <Card>
             <ol className="list-decimal space-y-1 pl-5 text-body">
@@ -230,13 +231,13 @@ export function PackBody({ pack, door, lead = true }: { pack: PackView; door: st
           </Card>
         </Section>
       ) : null}
-      <div id="pack-comments">
+      <div id={`${baseId}-comments`}>
         <Section title={example ? "Example comments" : "Comments"}>
           <Comments comments={comments.filter((comment) => !comment.change)} {...(example ? {} : { door, onSent: add })} />
         </Section>
       </div>
       {example ? null : (
-        <div id="send-results">
+        <div id={`${baseId}-results`}>
           <Section title="Send your results">
             <Results door={door} />
           </Section>
@@ -294,7 +295,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 }
 
 /** The wordings to pick from, lettered, each with a one-click Copy button. */
-function Options({ items, label }: { items: string[]; label: string }) {
+function Options({ items, label, copyable }: { items: string[]; label: string; copyable: boolean }) {
   const all = unique(items);
   return all.map((item, index) => {
     const letter = all.length > 1 ? String.fromCharCode(65 + index) : undefined;
@@ -304,7 +305,7 @@ function Options({ items, label }: { items: string[]; label: string }) {
           {letter ? <b>{letter}. </b> : null}
           {item}
         </p>
-        <CopyButton text={item} label={letter ? `${label} ${letter}` : label} />
+        {copyable ? <CopyButton text={item} label={letter ? `${label} ${letter}` : label} /> : null}
       </div>
     );
   });
