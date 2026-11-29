@@ -401,6 +401,7 @@ describe("a11-wild end-to-end browser verification", () => {
       await page.getByRole("button", { name: /remove empty brand/i }).click();
       await page.getByRole("status").filter({ hasText: "Brand removed" }).waitFor({ state: "visible" });
       await page.waitForURL(`${baseUrl}/brands`);
+      await page.getByText("Wongi").first().waitFor({ state: "visible" });
       expect(await page.getByText("Empty Duplicate").count()).toBe(0);
 
       // Merged nav: /clients links to full /packs history & results; /calibration redirects to /taste#calibration.

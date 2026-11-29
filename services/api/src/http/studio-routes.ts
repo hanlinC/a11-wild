@@ -105,8 +105,18 @@ export function studioRoutes(
       if (existingBatches.length > 0) {
         return c.json({ error: "refused", message: `Brand ${found.name} still has batches and cannot be removed.` }, 400);
       }
+      const existingPacks = (await packs.all()).filter((pack) => pack.brandId === brandId);
+      if (existingPacks.length > 0) {
+        return c.json({ error: "refused", message: `Brand ${found.name} still has packs and cannot be removed.` }, 400);
+      }
       if (await packs.clientLink(brandId)) {
         return c.json({ error: "refused", message: `Brand ${found.name} has a client link and cannot be removed.` }, 400);
+      }
+      if ((await brandNotes.list(brandId)).length > 0) {
+        return c.json({ error: "refused", message: `Brand ${found.name} still has brand notes and cannot be removed.` }, 400);
+      }
+      if ((await canon.get({ kind: "brand", brandId })).version > 0) {
+        return c.json({ error: "refused", message: `Brand ${found.name} still has brand canon rules and cannot be removed.` }, 400);
       }
       const deleted = await brands.deleteBrand(brandId);
       log.info("brand_deleted", { brandId, by: c.get("session").sub });

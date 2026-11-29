@@ -26,7 +26,7 @@ export function Brand() {
   if (page === undefined) return <Loading error={error} />;
   const { brand, logoUrl, products, batches, canon, canonVersions, notes } = page;
   const lines = attention?.batches.filter((line) => line.brand.id === brand.id);
-  const canRemove = isOwner && products.length === 0 && batches.length === 0;
+  const canRemove = isOwner && products.length === 0 && batches.length === 0 && notes.length === 0 && canon.version === 0;
 
   async function removeBrand() {
     if (!window.confirm(`Remove empty brand "${brand.name}"? This cannot be undone.`)) return;
