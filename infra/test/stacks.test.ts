@@ -235,6 +235,25 @@ describe("studio stack", () => {
     expect(address).toHaveProperty("Ref");
   });
 
+  it("splits dashboard cache headers between index.html and hashed assets without pruning assets", () => {
+    const webAssets = path.join(import.meta.dirname, "../../web/dist/assets");
+    if (!existsSync(webAssets)) return;
+    const deployments = Object.entries(template.findResources("Custom::CDKBucketDeployment"));
+    expect(deployments.length).toBe(2);
+    const assetsEntry = deployments.find(([id]) => id.includes("DeployAssets"));
+    const shellEntry = deployments.find(([id]) => !id.includes("DeployAssets"));
+    expect(assetsEntry).toBeDefined();
+    expect(shellEntry).toBeDefined();
+    const [assetsId, assets] = assetsEntry!;
+    const [, shell] = shellEntry!;
+    expect(assets.Properties.DestinationBucketKeyPrefix).toBe("assets");
+    expect(assets.Properties.Prune).toBe(false);
+    expect(assets.Properties.SystemMetadata?.["cache-control"]).toBe("public, max-age=31536000, immutable");
+    expect(shell.Properties.Exclude).toContain("assets/*");
+    expect(shell.Properties.SystemMetadata?.["cache-control"]).toBe("no-cache, must-revalidate");
+    expect(asList(shell.DependsOn)).toContain(assetsId);
+  });
+
   it("names no account and no Region", () => {
     expect(JSON.stringify(template.toJSON())).not.toMatch(/\b\d{12}\b/);
   });

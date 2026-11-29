@@ -110,12 +110,28 @@ export class Web extends Construct {
 
     // A synth with no dashboard build (tests, a first look) still works.
     if (existsSync(WEB_DIST)) {
-      new s3deploy.BucketDeployment(this, "Deploy", {
-        sources: [s3deploy.Source.asset(WEB_DIST)],
+      const assetsDir = path.join(WEB_DIST, "assets");
+      const deployAssets = existsSync(assetsDir)
+        ? new s3deploy.BucketDeployment(this, "DeployAssets", {
+            sources: [s3deploy.Source.asset(assetsDir)],
+            destinationBucket: bucket,
+            destinationKeyPrefix: "assets",
+            prune: false,
+            cacheControl: [s3deploy.CacheControl.fromString("public, max-age=31536000, immutable")],
+          })
+        : undefined;
+
+      const deployShell = new s3deploy.BucketDeployment(this, "Deploy", {
+        sources: [s3deploy.Source.asset(WEB_DIST, { exclude: ["assets/**"] })],
         destinationBucket: bucket,
+        exclude: ["assets/*"],
         distribution: this.distribution,
-        cacheControl: [s3deploy.CacheControl.fromString("public, max-age=300")],
+        distributionPaths: ["/*"],
+        cacheControl: [s3deploy.CacheControl.fromString("no-cache, must-revalidate")],
       });
+
+      // Upload hashed assets before publishing the index.html that references them.
+      if (deployAssets) deployShell.node.addDependency(deployAssets);
     }
   }
 
