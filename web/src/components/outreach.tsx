@@ -183,7 +183,7 @@ function describeProspectWrite(change: ProspectWrite): string {
     case "optout":
       return "Prospect opted out";
     case "choose":
-      return "Draft choice opened";
+      return "Brand cleared to contact";
     default:
       return (change as { action: string }).action === "route" ? "Route checked" : "Saved";
   }
