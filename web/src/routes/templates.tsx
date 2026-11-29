@@ -49,7 +49,9 @@ function Body({ page, reload }: { page: TemplatesPage; reload: () => Promise<voi
       toast.success(said, { id: `templates-${what}` });
       if (what === "text") await reload();
     } catch (cause) {
-      setError(describeError(cause));
+      const msg = describeError(cause);
+      setError(msg);
+      toast.error(msg, { id: `templates-${what}` });
     } finally {
       setBusy(undefined);
     }

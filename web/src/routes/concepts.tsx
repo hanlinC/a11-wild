@@ -72,7 +72,9 @@ export function Concepts() {
       await reload();
       toast.success("Concept picks saved");
     } catch (cause) {
-      setFailure(describeError(cause));
+      const msg = describeError(cause);
+      setFailure(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }

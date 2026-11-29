@@ -418,7 +418,9 @@ function OwnPicture({ id, done }: { id: string; done: (page: ProspectPage) => vo
       setError(undefined);
       toast.success("Picture uploaded");
     } catch (cause) {
-      setError(describeError(cause));
+      const msg = describeError(cause);
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -591,7 +593,9 @@ function Remove({ id }: { id: string }) {
       toast.success("Test prospect removed");
       void navigate("/outreach/prospects");
     } catch (cause) {
-      setError(describeError(cause));
+      const msg = describeError(cause);
+      setError(msg);
+      toast.error(msg);
       setBusy(false);
     }
   }

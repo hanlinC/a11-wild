@@ -191,7 +191,9 @@ function TestProspect() {
       toast.success("Test prospect created");
       void navigate(`/outreach/prospects/${id}`);
     } catch (cause) {
-      setError(describeError(cause));
+      const msg = describeError(cause);
+      setError(msg);
+      toast.error(msg);
       setBusy(false);
     }
   }

@@ -314,7 +314,9 @@ function AskForChange({ door, adName, onSent }: { door: string; adName: string; 
       setState({ busy: false });
       toast.success("Change request sent");
     } catch (cause) {
-      setState({ busy: false, error: describeError(cause) });
+      const msg = describeError(cause);
+      setState({ busy: false, error: msg });
+      toast.error(msg);
     }
   }
   return (
@@ -364,7 +366,9 @@ function Comments({ comments, door, onSent }: { comments: Shown[]; door?: string
       setState({ busy: false });
       toast.success("Comment sent");
     } catch (cause) {
-      setState({ busy: false, error: describeError(cause) });
+      const msg = describeError(cause);
+      setState({ busy: false, error: msg });
+      toast.error(msg);
     }
   }
   return (

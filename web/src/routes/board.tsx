@@ -140,7 +140,9 @@ function IdeaSection({ batchId, entry, number, canPick, asked, onSaved }: { batc
       await onSaved();
       toast.success(picked ? "Draft picked" : "Idea passed");
     } catch (cause) {
-      setError(describeError(cause));
+      const msg = describeError(cause);
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }

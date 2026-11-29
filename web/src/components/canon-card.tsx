@@ -46,7 +46,9 @@ export function CanonCard({ scope, name, canon, versions, isOwner, empty, reload
     try {
       await work();
     } catch (cause) {
-      setError(describeError(cause));
+      const msg = describeError(cause);
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }

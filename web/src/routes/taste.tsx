@@ -215,7 +215,9 @@ function Proposal({ proposal, isOwner, reload }: { proposal: ProposalView; isOwn
       await reload();
       toast.success(approve ? "Proposal approved" : "Proposal declined");
     } catch (cause) {
-      setError(describeError(cause));
+      const msg = describeError(cause);
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(undefined);
     }

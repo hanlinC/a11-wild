@@ -349,7 +349,9 @@ function NoteForm({ brandId, reload }: { brandId: string; reload: () => Promise<
       setNote("");
       toast.success("Brand choice saved");
     } catch (cause) {
-      setError(describeError(cause));
+      const msg = describeError(cause);
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
