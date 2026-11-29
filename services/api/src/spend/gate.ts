@@ -145,9 +145,10 @@ export class SpendGate {
       if (count > item.count || moved) {
         const [pk, sk] = key(batchId, stage);
         const nextEstimate = moved ? projected : item.estimateMicro;
+        // Write estimateMicro first so a concurrent approve() guarded on the old estimateMicro cannot overwrite the new count.
+        if (moved) await this.table.set(pk, sk, "estimateMicro", nextEstimate, { ifExists: true });
         if (count > item.count) await this.table.set(pk, sk, "count", count, { ifExists: true });
         if (item.eachMicro === undefined) await this.table.set(pk, sk, "eachMicro", eachMicro, { ifExists: true });
-        if (moved) await this.table.set(pk, sk, "estimateMicro", nextEstimate, { ifExists: true });
         item = { ...item, count, eachMicro, estimateMicro: nextEstimate };
       }
     }
