@@ -8,6 +8,7 @@ import { Banner, BannerTitle } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { api, describeError } from "@/lib/api";
 import { useMe } from "@/lib/session";
+import { toast } from "@/lib/toast";
 import { useLoad } from "@/lib/use-load";
 import { when } from "@/lib/when";
 
@@ -212,6 +213,7 @@ function Proposal({ proposal, isOwner, reload }: { proposal: ProposalView; isOwn
     try {
       await api.decideProposal(proposal.id, approve, said);
       await reload();
+      toast.success(approve ? "Proposal approved" : "Proposal declined");
     } catch (cause) {
       setError(describeError(cause));
     } finally {
