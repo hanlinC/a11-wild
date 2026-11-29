@@ -1,6 +1,6 @@
 import { AlertCircle, Check, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { useLocation } from "react-router";
 import { getToastSnapshot, subscribeToasts, toast, type ToastItem } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,8 @@ export function Toaster() {
   return (
     <div
       aria-label="Notifications"
+      aria-live="polite"
+      aria-relevant="additions text"
       className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-(--z-tooltip) flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:items-end sm:px-0"
     >
       <AnimatePresence initial={false}>
@@ -32,21 +34,40 @@ export function Toaster() {
 
 function ToastPill({ item, dark, reduced }: { item: ToastItem; dark: boolean; reduced: boolean }) {
   const isError = item.tone === "error";
+  const hovered = useRef(false);
+  const focused = useRef(false);
+
+  function maybeResume() {
+    if (!hovered.current && !focused.current) toast.resume(item.id);
+  }
 
   return (
     <motion.div
-      layout
+      layout={!reduced}
       role={isError ? "alert" : "status"}
-      aria-live={isError ? "assertive" : "polite"}
       data-toast-tone={item.tone}
       initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
       animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
       exit={reduced ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.98 }}
       transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-      onMouseEnter={() => toast.pause(item.id)}
-      onMouseLeave={() => toast.resume(item.id)}
-      onFocus={() => toast.pause(item.id)}
-      onBlur={() => toast.resume(item.id)}
+      onMouseEnter={() => {
+        hovered.current = true;
+        toast.pause(item.id);
+      }}
+      onMouseLeave={() => {
+        hovered.current = false;
+        maybeResume();
+      }}
+      onFocus={() => {
+        focused.current = true;
+        toast.pause(item.id);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          focused.current = false;
+          maybeResume();
+        }
+      }}
       className={cn(
         "pointer-events-auto flex max-w-[min(22rem,calc(100vw-2rem))] items-center gap-2 rounded-lg border px-3 py-2 text-caption backdrop-blur-md",
         dark
