@@ -33,6 +33,8 @@ export interface WebProps {
   apiOriginDomainName: string;
   /** The regional host name of the pictures bucket: the only other host the dashboard may load a picture from. */
   picturesDomainName: string;
+  /** Override the built dashboard directory (defaults to web/dist). */
+  distDir?: string;
 }
 
 /** The one public origin: dashboard files from a private bucket, API paths to the HTTP API. */
@@ -109,8 +111,9 @@ export class Web extends Construct {
     });
 
     // A synth with no dashboard build (tests, a first look) still works.
-    if (existsSync(WEB_DIST)) {
-      const assetsDir = path.join(WEB_DIST, "assets");
+    const distDir = props.distDir ?? WEB_DIST;
+    if (existsSync(distDir)) {
+      const assetsDir = path.join(distDir, "assets");
       const deployAssets = existsSync(assetsDir)
         ? new s3deploy.BucketDeployment(this, "DeployAssets", {
             sources: [s3deploy.Source.asset(assetsDir)],
@@ -122,11 +125,13 @@ export class Web extends Construct {
         : undefined;
 
       const deployShell = new s3deploy.BucketDeployment(this, "Deploy", {
-        sources: [s3deploy.Source.asset(WEB_DIST, { exclude: ["assets/**"] })],
+        sources: [s3deploy.Source.asset(distDir, { exclude: ["assets/**"] })],
         destinationBucket: bucket,
         exclude: ["assets/*"],
         distribution: this.distribution,
-        distributionPaths: ["/*"],
+        // Viewer-request SpaRoutes rewrites every SPA route to /index.html before cache lookup,
+        // so invalidating / and /index.html refreshes every route without evicting unchanged /assets/*.
+        distributionPaths: ["/", "/index.html"],
         cacheControl: [s3deploy.CacheControl.fromString("no-cache, must-revalidate")],
       });
 
