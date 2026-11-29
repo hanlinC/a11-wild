@@ -1062,13 +1062,36 @@ class PickCheckTests(unittest.TestCase):
         self.assertIn("PASS at 5%", log)
 
     def test_added_props_and_backdrop_change_fail(self):
+        # Reproduces the live Annabella Patisserie failure: box on plain cream gained flowers, plate and cloth.
         draft = self.save("draft.png", self.scene((1024, 1280)))
         drifted = self.scene((1536, 1920))
-        # Invented flowers, plate and cloth covering ~20% of the picture
         drifted[100:600, 50:600] = (40, 120, 60)
         drifted[1300:1850, 900:1450] = (60, 70, 150)
         final = self.save("drifted.png", drifted)
         code, log = self.check("--draft", draft, "--final", final)
+        self.assertEqual(code, 1, log)
+        self.assertIn("FAIL at 5%", log)
+
+    def test_replaced_backdrop_with_small_product_fails(self):
+        # Regression: mean-centering hid a uniform backdrop recolour when the product was small.
+        w, h = 1024, 1280
+        draft_arr = np.full((h, w, 3), (242, 236, 226), dtype=np.float32)
+        draft_arr[520:720, 440:584] = (180, 60, 45)
+        final_arr = np.full((h, w, 3), (40, 110, 210), dtype=np.float32)
+        final_arr[520:720, 440:584] = (180, 60, 45)
+        code, log = self.check("--draft", self.save("bg_a.png", draft_arr), "--final", self.save("bg_b.png", final_arr))
+        self.assertEqual(code, 1, log)
+        self.assertIn("FAIL at 5%", log)
+
+    def test_moved_low_contrast_product_fails_on_correlation(self):
+        # Regression: a low-contrast product moving across the frame stays below the 0.12 RGB delta threshold,
+        # so structural correlation (NCC < 0.95) must reject it.
+        w, h = 1024, 1280
+        draft_arr = np.full((h, w, 3), (220, 215, 205), dtype=np.float32)
+        draft_arr[400:800, 100:400] = (198, 193, 183)
+        final_arr = np.full((h, w, 3), (220, 215, 205), dtype=np.float32)
+        final_arr[400:800, 600:900] = (198, 193, 183)
+        code, log = self.check("--draft", self.save("move_a.png", draft_arr), "--final", self.save("move_b.png", final_arr))
         self.assertEqual(code, 1, log)
         self.assertIn("FAIL at 5%", log)
 
