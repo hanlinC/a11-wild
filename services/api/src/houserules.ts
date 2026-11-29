@@ -269,7 +269,7 @@ export const HOUSE_RULES: readonly HouseRule[] = [
   {
     id: "measure-again",
     roles: MAKERS,
-    text: "Measure every draft and every final again: the shape against the pack photo (pack_check, 2%), the cap on the body centre within 1% (cap_check), and every printed word against the pack photo. On every final (and after any repair of a final), also run pick_check to verify it kept the picked draft's scene within 5% (D12); the studio adds its own repaint instruction to every final render so you do not need to rewrite the scene prompt. A final that needs more than one repair is drafted again with a simpler scene.",
+    text: "Measure every draft and every final again: the shape against the pack photo (pack_check, 2%), the cap on the body centre within 1% (cap_check), and every printed word against the pack photo. On every final (and after any repair of a final), also run pick_check to verify it kept the picked draft's scene within 5% (D12); the studio adds its own repaint instruction to every final render so you do not need to rewrite the scene prompt. If a final fails pick_check, render it again from the picked draft; if a final still needs more than one repair, return to the draft stage with a simpler scene.",
   },
   {
     id: "first-glance",
