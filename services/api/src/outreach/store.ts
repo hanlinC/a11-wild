@@ -190,12 +190,23 @@ export class OutreachStore {
     await this.table.delete(PK, onceKey(id, mark), token ? { ifEquals: { attribute: "token", value: token } } : {});
   }
 
-  /** Claims the single first-message slot for a contact across all linked brands. False when another brand already claimed it. */
+  /**
+   * Claims the single first-message slot for a contact across all linked brands. False when another brand already claimed it.
+   * If a prior call crashed after claiming but before writing its step-0 send, the orphaned claim is reclaimed after HOLD_MS.
+   */
   async claimContactFirst(contactKey: string, prospectId: string, day: string): Promise<boolean> {
-    return this.table.put(
-      { pk: FIRST_CONTACTS, sk: contactKey, prospectId, day, claim: `${prospectId}#${day}`, at: this.now().toISOString() },
-      { ifNotExists: true },
-    );
+    const take = () =>
+      this.table.put(
+        { pk: FIRST_CONTACTS, sk: contactKey, prospectId, day, claim: `${prospectId}#${day}`, at: this.now().toISOString() },
+        { ifNotExists: true },
+      );
+    if (await take()) return true;
+    const existing = await this.table.get<Item & { prospectId?: string; at?: string }>(FIRST_CONTACTS, contactKey);
+    if (!existing) return take();
+    if (!existing.at || this.now().getTime() - Date.parse(existing.at) < HOLD_MS) return false;
+    // Only reclaim if the previous holder never saved its step-0 send.
+    if (existing.prospectId && (await this.table.get(PK, sendKey(existing.prospectId, 0)))) return false;
+    return (await this.table.delete(FIRST_CONTACTS, contactKey, { ifEquals: { attribute: "at", value: existing.at } })) && take();
   }
 
   /** Releases a contact's first-message claim only when it belongs to this prospect and day. */
