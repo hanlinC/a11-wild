@@ -364,19 +364,23 @@ describe("a11-wild end-to-end browser verification", () => {
     });
   });
 
-  it("2. signed-in owner navigates Studio home, Spend, and Brands cleanly", async () => {
+  it("2. signed-in owner navigates Studio home, Spend, and Brands via menu and sees real data", async () => {
     await runScenario("Owner Studio navigation", "02-studio-home.png", ownerSessionId, async (page) => {
       await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
       await page.getByText("owner@example.com").waitFor({ state: "visible" });
 
-      await page.goto(`${baseUrl}/spend`, { waitUntil: "networkidle" });
-      await page.getByRole("heading", { name: /spend/i }).first().waitFor({ state: "visible" });
+      await page.getByRole("link", { name: /^brands/i }).first().click();
+      await page.waitForURL(`${baseUrl}/brands`);
+      await page.getByText("Wongi").first().waitFor({ state: "visible" });
 
-      await page.goto(`${baseUrl}/brands`, { waitUntil: "networkidle" });
-      await page.getByRole("heading", { name: /brands/i }).first().waitFor({ state: "visible" });
+      await page.getByRole("button", { name: /^more/i }).first().click();
+      await page.getByRole("link", { name: /^spend/i }).first().click();
+      await page.waitForURL(`${baseUrl}/spend`);
+      await page.getByText("Monthly cap", { exact: true }).waitFor({ state: "visible" });
 
-      await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
-      return "Studio home, /spend, and /brands loaded with zero 5xx or page errors";
+      await page.getByRole("link", { name: /^studio/i }).first().click();
+      await page.waitForURL(`${baseUrl}/`);
+      return "Studio menu navigated to /brands (Wongi loaded), More -> /spend (Monthly cap loaded), and back to / with zero 5xx or page errors";
     });
   });
 
@@ -396,17 +400,20 @@ describe("a11-wild end-to-end browser verification", () => {
       await page.locator("article button, button:has(img)").first().click();
       await page.getByText(/1\s*\/\s*2/).waitFor({ state: "visible" });
       await page.getByRole("button", { name: /close/i }).waitFor({ state: "visible" });
-      return `Loaded ${loadedImages} real images and opened full-screen viewer (1 / 2)`;
-    });
 
-    // Separate member context must receive 403 from /api/showcase.
-    const memberCtx = await browser.newContext();
-    await memberCtx.addCookies([{ name: E2E_COOKIE, value: memberSessionId, url: baseUrl }]);
-    const memberPage = await memberCtx.newPage();
-    await memberPage.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
-    const memberStatus = await memberPage.evaluate(async () => (await fetch("/api/showcase")).status);
-    expect(memberStatus).toBe(403);
-    await memberCtx.close();
+      // Separate member context must receive 403 from /api/showcase (checked inside runScenario so failures mark the report FAIL).
+      const memberCtx = await browser.newContext();
+      try {
+        await memberCtx.addCookies([{ name: E2E_COOKIE, value: memberSessionId, url: baseUrl }]);
+        const memberPage = await memberCtx.newPage();
+        await memberPage.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
+        const memberStatus = await memberPage.evaluate(async () => (await fetch("/api/showcase")).status);
+        expect(memberStatus).toBe(403);
+      } finally {
+        await memberCtx.close();
+      }
+      return `Loaded ${loadedImages} real images, opened full-screen viewer (1 / 2), and blocked member with 403`;
+    });
   });
 
   it("4. Outreach & Prospects match dashboard theme (no .reading) and open prospect detail", async () => {
