@@ -201,7 +201,6 @@ describe("pack_publish", () => {
         stageCount: 1,
       });
       await studio.services.checks.save(batchId, finalId, []);
-      await studio.services.checks.measure(batchId, finalId, "pick_check", null, at);
     }
 
     studio.services.board.finals = actualFinals;

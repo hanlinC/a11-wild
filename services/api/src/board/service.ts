@@ -215,10 +215,11 @@ export class BoardService implements FinalRule {
     const missing: string[] = [];
     if (!found.get(image.id)?.looked) missing.push(`checks_save for picture ${image.id}`);
     const needsPack = hasPack && (await this.showsPack(batch, image, allImages));
-    if (needsPack || isFinal) {
+    const needsPick = isFinal && batch.state !== "done";
+    if (needsPack || needsPick) {
       const measured = await this.deps.checks.measuredBy(batch.id, image.id);
       if (needsPack && !measured.includes(PACK_CHECK)) missing.push(`${PACK_CHECK} for picture ${image.id}`);
-      if (isFinal && !measured.includes(PICK_CHECK)) missing.push(`${PICK_CHECK} for picture ${image.id}`);
+      if (needsPick && !measured.includes(PICK_CHECK)) missing.push(`${PICK_CHECK} for picture ${image.id}`);
     }
     return missing;
   }
