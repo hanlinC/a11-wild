@@ -84,9 +84,8 @@ export class References {
     for (const ref of existing) {
       if (!seen.has(ref.id)) ordered.push(ref);
     }
-    const updated = ordered.map((ref, index): Reference => ({ ...ref, order: index }));
-    await Promise.all(updated.map((ref) => this.table.put({ pk: PK, sk: ref.id, ...ref })));
-    return updated;
+    await Promise.all(ordered.map((ref, index) => this.table.set(PK, ref.id, "order", index, { ifExists: true })));
+    return this.all();
   }
 
   async count(): Promise<number> {
