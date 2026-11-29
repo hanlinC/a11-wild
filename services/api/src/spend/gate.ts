@@ -80,7 +80,10 @@ export class SpendGate {
       approvedBy: user.email,
       approvedAt: this.now().toISOString(),
     };
-    await this.table.put(approved);
+    // Only approve the exact estimate the owner saw: a concurrent higher estimate must never be overwritten back down.
+    if (!(await this.table.put(approved, { ifEquals: { attribute: "estimateMicro", value: item.estimateMicro } }))) {
+      throw new GateError("The estimate changed while you were approving it. Check the new estimate and approve again.");
+    }
     return this.view(approved);
   }
 
@@ -101,7 +104,11 @@ export class SpendGate {
     const allowed = Math.max(step, item?.approvedMicro ?? 0);
     if (usedMicro + nextMicro < allowed) return;
     const asked = allowed + step;
-    if (item?.estimateMicro !== asked) await this.table.put({ ...item, pk, sk, count: 0, estimateMicro: asked });
+    if (!item) {
+      await this.table.put({ pk, sk, count: 0, estimateMicro: asked }, { ifNotExists: true });
+    } else if (item.estimateMicro !== asked) {
+      await this.table.set(pk, sk, "estimateMicro", asked, { ifExists: true });
+    }
     const whose = batchId ? "This batch's research" : "This month's research outside a batch";
     throw new GateError(
       `This waits for the owner's yes. ${whose} has used ${showUsd(usedMicro)}, and this call needs about ${showUsd(nextMicro)}. It may spend under ${showUsd(allowed)} so far. Show the owner these amounts. His yes lets it go on up to ${showUsd(asked)}. Only the owner can approve (spend_approve with stage "research"${batchId ? "" : " and no batchId"}). Nothing was sent.`,
@@ -136,8 +143,12 @@ export class SpendGate {
       // A micro-dollar of rounding for each item is not another estimate.
       const moved = Math.abs(projected - item.estimateMicro) > count;
       if (count > item.count || moved) {
-        item = { ...item, count, eachMicro, estimateMicro: moved ? projected : item.estimateMicro };
-        await this.table.put(item);
+        const [pk, sk] = key(batchId, stage);
+        const nextEstimate = moved ? projected : item.estimateMicro;
+        if (count > item.count) await this.table.set(pk, sk, "count", count, { ifExists: true });
+        if (item.eachMicro === undefined) await this.table.set(pk, sk, "eachMicro", eachMicro, { ifExists: true });
+        if (moved) await this.table.set(pk, sk, "estimateMicro", nextEstimate, { ifExists: true });
+        item = { ...item, count, eachMicro, estimateMicro: nextEstimate };
       }
     }
     const state = this.view(item);

@@ -16,7 +16,7 @@ export class MemoryTable implements Table {
 
   async put(
     item: Item,
-    options: { ifNotExists?: boolean; ifNotExistsAttribute?: string; ifEquals?: { attribute: string; value: string } } = {},
+    options: { ifNotExists?: boolean; ifNotExistsAttribute?: string; ifEquals?: { attribute: string; value: string | number } } = {},
   ): Promise<boolean> {
     const key = this.key(item.pk, item.sk);
     if (options.ifNotExists && this.items.has(key)) return false;

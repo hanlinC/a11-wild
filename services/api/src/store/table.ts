@@ -30,7 +30,7 @@ export interface Table {
    */
   put(
     item: Item,
-    options?: { ifNotExists?: boolean; ifNotExistsAttribute?: string; ifEquals?: { attribute: string; value: string } },
+    options?: { ifNotExists?: boolean; ifNotExistsAttribute?: string; ifEquals?: { attribute: string; value: string | number } },
   ): Promise<boolean>;
   /** With `ifEquals`, deletes only while that attribute still has that value. Returns false when it does not. */
   delete(pk: string, sk: string, options?: { ifEquals?: { attribute: string; value: string } }): Promise<boolean>;
@@ -66,7 +66,7 @@ export class DynamoTable implements Table {
 
   async put(
     item: Item,
-    options: { ifNotExists?: boolean; ifNotExistsAttribute?: string; ifEquals?: { attribute: string; value: string } } = {},
+    options: { ifNotExists?: boolean; ifNotExistsAttribute?: string; ifEquals?: { attribute: string; value: string | number } } = {},
   ): Promise<boolean> {
     const { ifEquals } = options;
     const conditions = [
