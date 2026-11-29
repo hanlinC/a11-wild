@@ -74,17 +74,19 @@ export class SpendGate {
     const [pk, sk] = key(batchId ?? this.noBatch(), stage);
     const item = await this.table.get<GateItem>(pk, sk);
     if (!item) throw new GateError(`There is no estimate for the ${stage} of ${batchId ? "this batch" : "this month's research outside a batch"} yet, so there is nothing to approve.`);
-    const approved: GateItem = {
-      ...item,
-      approvedMicro: item.estimateMicro,
-      approvedBy: user.email,
-      approvedAt: this.now().toISOString(),
-    };
-    // Only approve the exact estimate the owner saw: a concurrent higher estimate must never be overwritten back down.
-    if (!(await this.table.put(approved, { ifEquals: { attribute: "estimateMicro", value: item.estimateMicro } }))) {
+    const approvedAt = this.now().toISOString();
+    // Update only the approval fields while estimateMicro still matches what the owner saw, never touching count or estimateMicro.
+    if (
+      !(await this.table.patch(
+        pk,
+        sk,
+        { approvedMicro: item.estimateMicro, approvedBy: user.email, approvedAt },
+        { ifEquals: { attribute: "estimateMicro", value: item.estimateMicro } },
+      ))
+    ) {
       throw new GateError("The estimate changed while you were approving it. Check the new estimate and approve again.");
     }
-    return this.view(approved);
+    return this.view({ ...item, approvedMicro: item.estimateMicro, approvedBy: user.email, approvedAt });
   }
 
   /** Where research that belongs to no batch is counted: one place for each month. */
@@ -145,10 +147,8 @@ export class SpendGate {
       if (count > item.count || moved) {
         const [pk, sk] = key(batchId, stage);
         const nextEstimate = moved ? projected : item.estimateMicro;
-        // Write estimateMicro first so a concurrent approve() guarded on the old estimateMicro cannot overwrite the new count.
-        if (moved) await this.table.set(pk, sk, "estimateMicro", nextEstimate, { ifExists: true });
-        if (count > item.count) await this.table.set(pk, sk, "count", count, { ifExists: true });
-        if (item.eachMicro === undefined) await this.table.set(pk, sk, "eachMicro", eachMicro, { ifExists: true });
+        // Update count, eachMicro, and estimateMicro atomically in one patch without touching approval fields.
+        await this.table.patch(pk, sk, { count, eachMicro, estimateMicro: nextEstimate }, { ifExists: true });
         item = { ...item, count, eachMicro, estimateMicro: nextEstimate };
       }
     }
