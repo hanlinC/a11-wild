@@ -2,6 +2,7 @@ import type { SpendLine } from "@a11-wild/shared";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Loading } from "@/components/loading";
+import { AccordionPanel } from "@/components/motion";
 import { Card, Empty, PageHeader, Section } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -137,7 +138,7 @@ function Log({ lines }: { lines: SpendLine[] }) {
                     onClick={() => toggle(group.batchId)}
                     className="t-interactive flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-(--hover)"
                   >
-                    <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-(--acc-chevron) ease-(--acc-ease)", isOpen && "rotate-90")} />
+                    <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-(--acc-chevron) ease-(--acc-ease) motion-reduce:transition-none", isOpen && "rotate-90")} />
                     {/* On a phone the name sits over its calls and time; on a wide screen they share one line. */}
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                       <span className="truncate text-body" title={group.batchId || undefined}>
@@ -157,43 +158,39 @@ function Log({ lines }: { lines: SpendLine[] }) {
                     <span className="shrink-0 text-right font-mono text-body whitespace-nowrap sm:w-20">{usd(group.paidUsd)}</span>
                   </button>
                 </h3>
-                <div id={panel} className="t-acc-panel" aria-hidden={!isOpen}>
-                  <div className="t-acc-panel-inner">
-                    {isOpen ? (
-                      <div className="overflow-x-auto border-t border-border bg-(--hover)">
-                        <table className="w-full text-left text-caption" aria-label={`Calls of ${nameOf(group)}`}>
-                          <thead className="text-muted-foreground">
-                            <tr>
-                              {["When", "Service", "What", "Cost", "State"].map((head) => (
-                                <th key={head} scope="col" className="px-5 py-2 font-normal">
-                                  {head}
-                                </th>
-                              ))}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {group.lines.map((line, index) => (
-                              <tr key={`${line.at}${line.ref}${line.kind}${index}`} className="border-t border-border">
-                                <td className="px-5 py-2 whitespace-nowrap">{when(line.at)}</td>
-                                <td className="px-5 py-2">{line.service}</td>
-                                {/* On a phone the table scrolls sideways: a reference in a column four letters wide cannot be read. */}
-                                <td className="min-w-56 px-5 py-2">
-                                  {line.kind} <span className="break-words text-muted-foreground">{line.ref}</span>
-                                </td>
-                                <td className="px-5 py-2 font-mono whitespace-nowrap">{usd(line.usd)}</td>
-                                <td className="px-5 py-2">
-                                  <Badge variant="dot" color={STATUS[line.status].color}>
-                                    {STATUS[line.status].label}
-                                  </Badge>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : null}
+                <AccordionPanel id={panel} open={isOpen}>
+                  <div className="overflow-x-auto border-t border-border bg-(--hover)">
+                    <table className="w-full text-left text-caption" aria-label={`Calls of ${nameOf(group)}`}>
+                      <thead className="text-muted-foreground">
+                        <tr>
+                          {["When", "Service", "What", "Cost", "State"].map((head) => (
+                            <th key={head} scope="col" className="px-5 py-2 font-normal">
+                              {head}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {group.lines.map((line, index) => (
+                          <tr key={`${line.at}${line.ref}${line.kind}${index}`} className="border-t border-border">
+                            <td className="px-5 py-2 whitespace-nowrap">{when(line.at)}</td>
+                            <td className="px-5 py-2">{line.service}</td>
+                            {/* On a phone the table scrolls sideways: a reference in a column four letters wide cannot be read. */}
+                            <td className="min-w-56 px-5 py-2">
+                              {line.kind} <span className="break-words text-muted-foreground">{line.ref}</span>
+                            </td>
+                            <td className="px-5 py-2 font-mono whitespace-nowrap">{usd(line.usd)}</td>
+                            <td className="px-5 py-2">
+                              <Badge variant="dot" color={STATUS[line.status].color}>
+                                {STATUS[line.status].label}
+                              </Badge>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                </div>
+                </AccordionPanel>
               </li>
             );
           })}

@@ -308,3 +308,11 @@
     color: var(--muted-foreground);
   }
 }
+
+@media (forced-colors: active) {
+  .t-shimmer {
+    animation: none !important;
+    background-image: none;
+    color: CanvasText;
+  }
+}

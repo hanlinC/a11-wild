@@ -173,11 +173,12 @@ export function Shell() {
                 {here ? here.label : wide ? "More" : "Menu"}
                 <span className="sr-only">{here ? ", more sections" : wide ? ", other sections" : ", all sections"}</span>
                 {open ? null : <Waiting count={behind} />}
-                <ChevronDown aria-hidden className={cn("size-3.5 transition-transform duration-(--duration-fast) ease-(--ease-smooth-out)", open && "rotate-180")} />
+                <ChevronDown aria-hidden className={cn("size-3.5 transition-transform duration-(--duration-fast) ease-(--ease-smooth-out) motion-reduce:transition-none", open && "rotate-180")} />
               </button>
               <ul
                 id="more-sections"
                 aria-hidden={!open}
+                inert={!open}
                 data-origin={wide ? "top-left" : "top-right"}
                 className={cn(
                   "t-dropdown absolute top-full z-(--z-popover) mt-2 grid gap-0.5 rounded-lg border border-border bg-background p-1 shadow-lg",

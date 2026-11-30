@@ -635,16 +635,54 @@ function EditAdDialog({
   }
 
   const [open, setOpen] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
-    const raf = requestAnimationFrame(() => setOpen(true));
-    return () => cancelAnimationFrame(raf);
-  }, []);
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const raf = requestAnimationFrame(() => {
+      setOpen(true);
+      dialogRef.current?.querySelector<HTMLElement>("input, button")?.focus();
+    });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("keydown", onKeyDown);
+      previous?.focus();
+    };
+  }, [onClose]);
 
   return (
     <div className={`t-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm ${open ? "is-open" : ""}`}>
-      <div role="dialog" aria-modal="true" className={`t-modal my-auto max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-zinc-950 p-5 shadow-2xl ${open ? "is-open" : ""}`}>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-showcase-ad-title"
+        className={`t-modal my-auto max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-zinc-950 p-5 shadow-2xl ${open ? "is-open" : ""}`}
+      >
         <div className="flex items-center justify-between">
-          <h3 className="text-subtitle font-medium text-white">Edit Showcase Ad</h3>
+          <h3 id="edit-showcase-ad-title" className="text-subtitle font-medium text-white">Edit Showcase Ad</h3>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 text-zinc-400 hover:text-white">
             <X className="size-4" />
           </button>

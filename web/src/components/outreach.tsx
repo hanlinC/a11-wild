@@ -146,7 +146,7 @@ export function Findings({ findings, dark }: { findings: string[]; dark?: boolea
         <span className="min-w-0">{count}</span>
         <span className="mt-[0.15em]">{turn}</span>
       </button>
-      <div className="t-acc-panel" aria-hidden={!open}>
+      <div className="t-acc-panel" aria-hidden={!open} inert={!open}>
         <div className="t-acc-panel-inner">{list}</div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 export interface SlidingTabOption<T extends string> {
@@ -8,7 +8,8 @@ export interface SlidingTabOption<T extends string> {
 
 /**
  * Segmented tab bar using the transitions.dev `16-tabs-sliding` recipe.
- * Moves the active pill via CSS transform + width without animating the first paint.
+ * Moves the active pill via CSS transform + width without animating the first paint,
+ * and supports roving tabindex with ArrowLeft / ArrowRight / Home / End navigation.
  */
 export function SlidingTabs<T extends string>({
   options,
@@ -64,21 +65,87 @@ export function SlidingTabs<T extends string>({
     };
   }, [positionPill]);
 
+  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let nextIndex = -1;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % options.length;
+    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + options.length) % options.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = options.length - 1;
+    if (nextIndex === -1) return;
+    event.preventDefault();
+    const next = options[nextIndex];
+    if (!next) return;
+    onChange(next.id);
+    const tabs = barRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    tabs?.[nextIndex]?.focus();
+  }
+
   return (
     <div ref={barRef} role="tablist" aria-label={ariaLabel} className={cn("t-tabs", className)}>
       <span ref={pillRef} className="t-tabs-pill" aria-hidden="true" />
-      {options.map((opt) => (
-        <button
-          key={opt.id}
-          type="button"
-          role="tab"
-          aria-selected={value === opt.id}
-          onClick={() => onChange(opt.id)}
-          className="t-tab text-caption font-medium whitespace-nowrap"
-        >
-          {opt.label}
-        </button>
-      ))}
+      {options.map((opt, index) => {
+        const selected = value === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            role="tab"
+            tabIndex={selected ? 0 : -1}
+            aria-selected={selected}
+            onClick={() => onChange(opt.id)}
+            onKeyDown={(event) => onKeyDown(event, index)}
+            className="t-tab text-caption font-medium whitespace-nowrap"
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Collapsible panel paired with `.t-acc` (`21-accordion`).
+ * Marks collapsed panels `inert` so hidden controls can never receive keyboard focus,
+ * and keeps non-`keep` children mounted until the collapse transition finishes.
+ */
+export function AccordionPanel({
+  id,
+  open,
+  keep,
+  children,
+}: {
+  id?: string;
+  open: boolean;
+  keep?: boolean;
+  children: ReactNode;
+}) {
+  const [rendered, setRendered] = useState(open);
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true);
+      return;
+    }
+    if (keep || !rendered) return;
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => setRendered(false), reduced ? 0 : 280);
+    return () => window.clearTimeout(timer);
+  }, [open, keep, rendered]);
+
+  return (
+    <div
+      id={id}
+      className="t-acc-panel"
+      aria-hidden={!open}
+      inert={!open}
+      onTransitionEnd={(event) => {
+        if (!open && !keep && event.target === event.currentTarget && event.propertyName === "grid-template-rows") {
+          setRendered(false);
+        }
+      }}
+    >
+      <div className="t-acc-panel-inner">{rendered ? children : null}</div>
     </div>
   );
 }
