@@ -8,6 +8,7 @@ import { Banner, BannerTitle } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Zoom } from "@/components/viewer";
 import { api, describeError, type ProspectWrite } from "@/lib/api";
+import { invalidateQuery } from "@/lib/query";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -198,6 +199,9 @@ export function useWrite(id: string, done: (page: ProspectPage) => void) {
     const toastId = `prospect-${id}-${change.action}`;
     try {
       done(await api.prospectWrite(id, change));
+      invalidateQuery("outreach:today");
+      invalidateQuery("prospects:");
+      invalidateQuery("attention");
       setFailure(undefined);
       toast.success(describeProspectWrite(change), { id: toastId });
       return true;

@@ -7,7 +7,7 @@ import { Card, PageHeader, Section, Step } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { api, describeError } from "@/lib/api";
 import { toast } from "@/lib/toast";
-import { useLoad } from "@/lib/use-load";
+import { useQuery } from "@/lib/query";
 import { when } from "@/lib/when";
 
 const EMPTY: OutreachTemplates["steps"] = [
@@ -18,7 +18,7 @@ const EMPTY: OutreachTemplates["steps"] = [
 
 /** The owner's three messages and his daily number of first messages. Only he changes them. */
 export function Templates() {
-  const { value: page, error, reload } = useLoad(api.outreachTemplates);
+  const { value: page, error, reload } = useQuery("templates", api.outreachTemplates);
   return (
     <>
       <PageHeader title="Messages" lead="Your three messages in your own words, each with two versions of its title to choose from when you send." />
