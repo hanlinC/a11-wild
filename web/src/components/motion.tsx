@@ -118,7 +118,7 @@ export function AccordionPanel({
   id?: string;
   open: boolean;
   keep?: boolean;
-  children: ReactNode;
+  children: ReactNode | (() => ReactNode);
 }) {
   const [rendered, setRendered] = useState(open);
 
@@ -145,7 +145,7 @@ export function AccordionPanel({
         }
       }}
     >
-      <div className="t-acc-panel-inner">{rendered ? children : null}</div>
+      <div className="t-acc-panel-inner">{rendered ? (typeof children === "function" ? children() : children) : null}</div>
     </div>
   );
 }

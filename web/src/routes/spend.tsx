@@ -159,37 +159,39 @@ function Log({ lines }: { lines: SpendLine[] }) {
                   </button>
                 </h3>
                 <AccordionPanel id={panel} open={isOpen}>
-                  <div className="overflow-x-auto border-t border-border bg-(--hover)">
-                    <table className="w-full text-left text-caption" aria-label={`Calls of ${nameOf(group)}`}>
-                      <thead className="text-muted-foreground">
-                        <tr>
-                          {["When", "Service", "What", "Cost", "State"].map((head) => (
-                            <th key={head} scope="col" className="px-5 py-2 font-normal">
-                              {head}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {group.lines.map((line, index) => (
-                          <tr key={`${line.at}${line.ref}${line.kind}${index}`} className="border-t border-border">
-                            <td className="px-5 py-2 whitespace-nowrap">{when(line.at)}</td>
-                            <td className="px-5 py-2">{line.service}</td>
-                            {/* On a phone the table scrolls sideways: a reference in a column four letters wide cannot be read. */}
-                            <td className="min-w-56 px-5 py-2">
-                              {line.kind} <span className="break-words text-muted-foreground">{line.ref}</span>
-                            </td>
-                            <td className="px-5 py-2 font-mono whitespace-nowrap">{usd(line.usd)}</td>
-                            <td className="px-5 py-2">
-                              <Badge variant="dot" color={STATUS[line.status].color}>
-                                {STATUS[line.status].label}
-                              </Badge>
-                            </td>
+                  {() => (
+                    <div className="overflow-x-auto border-t border-border bg-(--hover)">
+                      <table className="w-full text-left text-caption" aria-label={`Calls of ${nameOf(group)}`}>
+                        <thead className="text-muted-foreground">
+                          <tr>
+                            {["When", "Service", "What", "Cost", "State"].map((head) => (
+                              <th key={head} scope="col" className="px-5 py-2 font-normal">
+                                {head}
+                              </th>
+                            ))}
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody>
+                          {group.lines.map((line, index) => (
+                            <tr key={`${line.at}${line.ref}${line.kind}${index}`} className="border-t border-border">
+                              <td className="px-5 py-2 whitespace-nowrap">{when(line.at)}</td>
+                              <td className="px-5 py-2">{line.service}</td>
+                              {/* On a phone the table scrolls sideways: a reference in a column four letters wide cannot be read. */}
+                              <td className="min-w-56 px-5 py-2">
+                                {line.kind} <span className="break-words text-muted-foreground">{line.ref}</span>
+                              </td>
+                              <td className="px-5 py-2 font-mono whitespace-nowrap">{usd(line.usd)}</td>
+                              <td className="px-5 py-2">
+                                <Badge variant="dot" color={STATUS[line.status].color}>
+                                  {STATUS[line.status].label}
+                                </Badge>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </AccordionPanel>
               </li>
             );

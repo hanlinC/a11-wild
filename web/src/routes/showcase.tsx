@@ -644,7 +644,7 @@ function EditAdDialog({
       dialogRef.current?.querySelector<HTMLElement>("input, button")?.focus();
     });
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.isComposing) {
         event.preventDefault();
         onClose();
         return;
