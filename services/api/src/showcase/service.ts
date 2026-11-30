@@ -67,7 +67,7 @@ export class ShowcaseService {
       this.deps.made.read(),
     ]);
     const reelRefs =
-      media.reels && media.reels.length > 0
+      media.reels !== undefined
         ? media.reels
         : media.reel
           ? [{ id: "classic", label: "Classic", ...media.reel }]
