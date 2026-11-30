@@ -100,7 +100,7 @@ export function Showcase() {
   }
 
   function onReelTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
-    if (reels.length < 2) return;
+    if (reels.length < 2 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     let next: number | undefined;
     if (event.key === "ArrowRight") next = (index + 1) % reels.length;
     else if (event.key === "ArrowLeft") next = (index - 1 + reels.length) % reels.length;
@@ -309,7 +309,11 @@ export function Showcase() {
                       <button
                         type="button"
                         onClick={startReel}
-                        aria-label={activeReel.title ?? `Play ${activeReel.label}`}
+                        aria-label={
+                          activeReel.title && /^play\b/i.test(activeReel.title)
+                            ? activeReel.title
+                            : `Play ${activeReel.title ?? activeReel.label}`
+                        }
                         className="t-interactive group absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-t from-black/70 via-black/15 to-transparent hover:bg-black/30"
                       >
                         <span className="t-interactive grid size-16 place-items-center rounded-full border border-white/25 bg-white/15 text-white backdrop-blur-md group-hover:scale-105">
