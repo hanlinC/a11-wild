@@ -85,10 +85,11 @@ const regressions = [];
 const missingBaselines = [];
 
 const currentPlatform = `${os.platform()}-${os.arch()}-${os.cpus().length}cpu`;
-const crossRunnerCi = process.env.CI === "true" && baseline && baseline.platform !== currentPlatform;
 
 for (const [name, current] of Object.entries(benchmarks)) {
   const base = baseline?.benchmarks?.[name];
+  const basePlatform = base?.platform ?? baseline?.platform;
+  const crossRunnerCi = process.env.CI === "true" && Boolean(basePlatform) && basePlatform !== currentPlatform;
   const maxPct =
     base?.maxRegressionPct ??
     (crossRunnerCi && baseline?.defaultCiMaxRegressionPct !== undefined
@@ -130,17 +131,21 @@ for (const r of rows) {
 }
 
 if (updateBaseline) {
+  const partialUpdate = nodeOnly || pythonOnly;
   const mergedBenchmarks = {
     ...(baseline?.benchmarks ?? {}),
     ...Object.fromEntries(
-      Object.entries(benchmarks).map(([name, m]) => [name, { medianMs: m.medianMs, iqrMs: m.iqrMs, p95Ms: m.p95Ms }]),
+      Object.entries(benchmarks).map(([name, m]) => [
+        name,
+        { medianMs: m.medianMs, iqrMs: m.iqrMs, p95Ms: m.p95Ms, platform: currentPlatform },
+      ]),
     ),
   };
   const nextBaseline = {
     version: 1,
     updatedAt: new Date().toISOString(),
     commit: gitSha(),
-    platform: currentPlatform,
+    platform: partialUpdate && baseline?.platform ? baseline.platform : currentPlatform,
     defaultMaxRegressionPct: baseline?.defaultMaxRegressionPct ?? 25,
     defaultCiMaxRegressionPct: baseline?.defaultCiMaxRegressionPct ?? 50,
     defaultMinRegressionMs: baseline?.defaultMinRegressionMs ?? 2.0,
