@@ -11,6 +11,11 @@ interface State {
   error?: Error;
 }
 
+function isChunkLoadError(error: Error): boolean {
+  const text = `${error.name} ${error.message}`;
+  return /ChunkLoadError|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(text);
+}
+
 /** Catches unexpected render errors so a single broken view never white-screens the studio or client portal. */
 export class ErrorBoundary extends Component<Props, State> {
   override state: State = {};
@@ -31,17 +36,26 @@ export class ErrorBoundary extends Component<Props, State> {
 
   override render() {
     if (!this.state.error) return this.props.children;
+    const chunkFailure = isChunkLoadError(this.state.error);
     return (
       <div className="mx-auto my-10 max-w-xl px-5">
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-body">
-          <p className="font-medium text-foreground">Something went wrong drawing this page.</p>
+          <p className="font-medium text-foreground">{chunkFailure ? "This page could not be loaded. Reload to fetch the latest version." : "Something went wrong drawing this page."}</p>
           <div className="flex items-center gap-2">
-            <Button type="button" size="compact" variant="secondary" onClick={() => this.setState({ error: undefined })}>
-              Try again
-            </Button>
-            <Button type="button" size="compact" variant="tertiary" onClick={() => window.location.reload()}>
-              Reload
-            </Button>
+            {chunkFailure ? (
+              <Button type="button" size="compact" variant="secondary" onClick={() => window.location.reload()}>
+                Reload
+              </Button>
+            ) : (
+              <>
+                <Button type="button" size="compact" variant="secondary" onClick={() => this.setState({ error: undefined })}>
+                  Try again
+                </Button>
+                <Button type="button" size="compact" variant="tertiary" onClick={() => window.location.reload()}>
+                  Reload
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>

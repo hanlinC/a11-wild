@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api, describeError, type ProspectWrite } from "@/lib/api";
 import { toast } from "@/lib/toast";
-import { useQuery } from "@/lib/query";
+import { invalidateQuery, removeQuery, useQuery } from "@/lib/query";
 import { dayName, when } from "@/lib/when";
 
 const OWNER_STAGES = ["in_talks", "client", "lost", "parked"] as const;
@@ -589,6 +589,9 @@ function Remove({ id }: { id: string }) {
     setBusy(true);
     try {
       await api.removeTestProspect(id);
+      removeQuery(`prospect:${id}`);
+      invalidateQuery("prospects:");
+      invalidateQuery("outreach:today");
       toast.success("Test prospect removed");
       void navigate("/outreach/prospects");
     } catch (cause) {

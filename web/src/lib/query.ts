@@ -13,6 +13,8 @@ interface Entry<T = unknown> {
   updatedAt: number;
   seq: number;
   inflight?: Promise<void>;
+  loader?: () => Promise<unknown>;
+  staleMs?: number;
   listeners: Set<() => void>;
 }
 
@@ -57,6 +59,8 @@ function commit(key: string, entry: Entry) {
 
 function runFetch<T>(key: string, loader: () => Promise<T>, force: boolean, staleMs: number): Promise<void> {
   const entry = getOrCreate(key);
+  entry.loader = loader;
+  entry.staleMs = staleMs;
   if (!force && entry.inflight) return entry.inflight;
   if (!force && entry.value !== undefined && Date.now() - entry.updatedAt < staleMs) return Promise.resolve();
 
@@ -80,6 +84,9 @@ function runFetch<T>(key: string, loader: () => Promise<T>, force: boolean, stal
       const current = cache.get(key);
       if (!current || current.seq !== id) return;
       current.signedOut = cause instanceof ApiError && cause.status === 401;
+      if (cause instanceof ApiError && cause.status === 404) {
+        current.value = undefined;
+      }
       current.error = describeError(cause);
       current.refreshing = false;
       current.inflight = undefined;
@@ -110,12 +117,33 @@ export function setQueryData<T>(key: string, next: T | ((prev: T | undefined) =>
   commit(key, entry);
 }
 
-/** Marks cached queries matching `prefix` (or all queries when omitted) as stale so next read/mount revalidates. */
+/**
+ * Marks cached queries matching `prefix` (or all queries when omitted) as stale.
+ * Actively mounted subscribers immediately revalidate in the background.
+ */
 export function invalidateQuery(prefix?: string): void {
+  const active: [string, () => Promise<unknown>, number][] = [];
   for (const [key, entry] of cache) {
     if (prefix && !key.startsWith(prefix)) continue;
     entry.updatedAt = 0;
+    if (entry.listeners.size > 0 && entry.loader) {
+      active.push([key, entry.loader, entry.staleMs ?? DEFAULT_STALE_MS]);
+    }
   }
+  for (const [key, loader, staleMs] of active) {
+    void runFetch(key, loader, true, staleMs);
+  }
+}
+
+/** Removes cached entries matching `prefix` (optionally sparing `exceptKey`) so deleted or suppressed records never render from cache. */
+export function removeQuery(prefix: string, exceptKey?: string): void {
+  const removed: Entry[] = [];
+  for (const [key, entry] of cache) {
+    if (!key.startsWith(prefix) || key === exceptKey) continue;
+    cache.delete(key);
+    removed.push(entry);
+  }
+  for (const entry of removed) notify(entry);
 }
 
 /** Clears the entire client query cache (call on sign-out or session reset). */
@@ -129,10 +157,12 @@ export function clearQueryCache(): void {
  * Stale-while-revalidate query hook with in-flight deduplication, out-of-order response protection,
  * bounded LRU eviction, and 401 session-expiry detection.
  */
-export function useQuery<T>(key: string, loader: () => Promise<T>, options?: { staleMs?: number }) {
+export function useQuery<T>(key: string, loader: () => Promise<T>, options?: { staleMs?: number; keepPreviousData?: boolean }) {
   const staleMs = options?.staleMs ?? DEFAULT_STALE_MS;
+  const keepPreviousData = options?.keepPreviousData ?? false;
   const loaderRef = useRef(loader);
   loaderRef.current = loader;
+  const previousRef = useRef<T | undefined>(undefined);
 
   const subscribe = useCallback(
     (onStoreChange: () => void) => {
@@ -147,6 +177,7 @@ export function useQuery<T>(key: string, loader: () => Promise<T>, options?: { s
 
   const getSnapshot = useCallback(() => cache.get(key) ?? EMPTY, [key]);
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  if (snapshot.value !== undefined) previousRef.current = snapshot.value as T;
 
   useEffect(() => {
     void runFetch(key, () => loaderRef.current(), false, staleMs);
@@ -162,7 +193,7 @@ export function useQuery<T>(key: string, loader: () => Promise<T>, options?: { s
   );
 
   return {
-    value: snapshot.value as T | undefined,
+    value: snapshot.value !== undefined ? (snapshot.value as T) : keepPreviousData ? previousRef.current : undefined,
     error: snapshot.error,
     signedOut: snapshot.signedOut,
     refreshing: snapshot.refreshing,

@@ -12,7 +12,7 @@ import { api, describeError } from "@/lib/api";
 import { useAttention } from "@/lib/attention";
 import { useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
-import { invalidateQuery, useAction, useQuery } from "@/lib/query";
+import { invalidateQuery, removeQuery, useAction, useQuery } from "@/lib/query";
 import { when } from "@/lib/when";
 
 export function Brand() {
@@ -33,8 +33,8 @@ export function Brand() {
     setRemoving(true);
     try {
       await api.deleteBrand(brand.id);
+      removeQuery(`brand:${brand.id}`);
       invalidateQuery("brands");
-      invalidateQuery(`brand:${brand.id}`);
       invalidateQuery("attention");
       toast.success("Brand removed", { id: `brand-delete-${brand.id}` });
       void navigate("/brands", { replace: true });

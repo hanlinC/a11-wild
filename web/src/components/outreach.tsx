@@ -8,7 +8,7 @@ import { Banner, BannerTitle } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Zoom } from "@/components/viewer";
 import { api, describeError, type ProspectWrite } from "@/lib/api";
-import { invalidateQuery } from "@/lib/query";
+import { invalidateQuery, removeQuery } from "@/lib/query";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -202,6 +202,10 @@ export function useWrite(id: string, done: (page: ProspectPage) => void) {
       invalidateQuery("outreach:today");
       invalidateQuery("prospects:");
       invalidateQuery("attention");
+      if (change.action === "optout") {
+        // Opting out suppresses a shared contact across other brands; purge their cached detail pages immediately.
+        removeQuery("prospect:", `prospect:${id}`);
+      }
       setFailure(undefined);
       toast.success(describeProspectWrite(change), { id: toastId });
       return true;

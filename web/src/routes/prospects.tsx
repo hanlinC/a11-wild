@@ -40,7 +40,7 @@ export function Prospects() {
     return () => window.clearTimeout(timer);
   }, [searchInput]);
   const filterKey = `prospects:${JSON.stringify(filter)}`;
-  const { value: page, error, signedOut, refreshing, reload } = useQuery(filterKey, () => api.prospects(filter));
+  const { value: page, error, signedOut, refreshing, reload } = useQuery(filterKey, () => api.prospects(filter), { keepPreviousData: true });
   const [shown, setShown] = useState(PAGE);
   const set = (change: ViewFilter) => (setShown(PAGE), setFilter((before) => ({ ...before, ...change })));
   const hasFilter = Boolean(searchInput.trim() || filter.tier || filter.sector || filter.stage || filter.tired);

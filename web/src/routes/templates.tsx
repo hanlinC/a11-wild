@@ -7,7 +7,7 @@ import { Card, PageHeader, Section, Step } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { api, describeError } from "@/lib/api";
 import { toast } from "@/lib/toast";
-import { useQuery } from "@/lib/query";
+import { invalidateQuery, useQuery } from "@/lib/query";
 import { when } from "@/lib/when";
 
 const EMPTY: OutreachTemplates["steps"] = [
@@ -47,6 +47,9 @@ function Body({ page, reload }: { page: TemplatesPage; reload: () => Promise<voi
       setError(undefined);
       setSaved(said);
       toast.success(said, { id: `templates-${what}` });
+      invalidateQuery("templates");
+      invalidateQuery("outreach:today");
+      invalidateQuery("prospect:");
       if (what === "text") await reload();
     } catch (cause) {
       const msg = describeError(cause);

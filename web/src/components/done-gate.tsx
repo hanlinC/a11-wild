@@ -1,5 +1,5 @@
 import type { Board } from "@a11-wild/shared";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Loading } from "@/components/loading";
 import { Card, Section } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
@@ -9,8 +9,11 @@ import { useQuery } from "@/lib/query";
 /** The owner's conditions for calling a batch done, each with what the studio measured, and what only he can judge. */
 export function DoneGate({ board }: { board: Board }) {
   const { value: report, error, reload } = useQuery(`done:${board.batch.id}`, () => api.done(board.batch.id));
-  // Re-read whenever the board object changes (e.g. after a pick).
+  const prevBoard = useRef(board);
+  // Re-read when the board object changes after initial mount (e.g. after a pick).
   useEffect(() => {
+    if (prevBoard.current === board) return;
+    prevBoard.current = board;
     void reload();
   }, [board, reload]);
 

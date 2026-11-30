@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
-import { __testing, clearQueryCache, invalidateQuery, prefetchQuery, setQueryData } from "@/lib/query";
+import { __testing, clearQueryCache, invalidateQuery, prefetchQuery, removeQuery, setQueryData } from "@/lib/query";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -92,5 +92,29 @@ describe("query cache invariants", () => {
     clearQueryCache();
     expect(__testing.size()).toBe(0);
     expect(__testing.snapshot("brands")).toBeUndefined();
+  });
+
+  it("clears cached value on 404 and supports removeQuery with an exception key", async () => {
+    setQueryData("prospect:a", { id: "a" });
+    setQueryData("prospect:b", { id: "b" });
+    removeQuery("prospect:", "prospect:a");
+    expect(__testing.snapshot("prospect:a")?.value).toEqual({ id: "a" });
+    expect(__testing.snapshot("prospect:b")).toBeUndefined();
+
+    await __testing.runFetch("prospect:a", () => Promise.reject(new ApiError(404, "not found")), true, 15_000);
+    expect(__testing.snapshot("prospect:a")?.value).toBeUndefined();
+  });
+
+  it("immediately revalidates actively subscribed entries on invalidateQuery", async () => {
+    let calls = 0;
+    await __testing.runFetch("attention", async () => ({ count: ++calls }), false, 60_000);
+    const entry = __testing.snapshot("attention");
+    const noop = () => {};
+    entry?.listeners.add(noop);
+    invalidateQuery("attention");
+    await __testing.snapshot("attention")?.inflight;
+    entry?.listeners.delete(noop);
+    expect(calls).toBe(2);
+    expect(__testing.snapshot("attention")?.value).toEqual({ count: 2 });
   });
 });

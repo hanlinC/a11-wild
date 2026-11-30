@@ -185,6 +185,7 @@ function Link({ client }: { client: OwnerClient }) {
       setState(action === "off" ? "off" : "on");
       setCopied(false);
       const label = action === "make" ? "Client link created" : action === "replace" ? "Client link replaced" : "Client link turned off";
+      invalidateQuery("portal");
       toast.success(label, { id: `client-link-${client.brand.id}` });
     } catch (cause) {
       const msg = describeError(cause);
