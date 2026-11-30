@@ -138,12 +138,25 @@ export function invalidateQuery(prefix?: string): void {
 /** Removes cached entries matching `prefix` (optionally sparing `exceptKey`) so deleted or suppressed records never render from cache. */
 export function removeQuery(prefix: string, exceptKey?: string): void {
   const removed: Entry[] = [];
+  const active: [string, () => Promise<unknown>, number][] = [];
   for (const [key, entry] of cache) {
     if (!key.startsWith(prefix) || key === exceptKey) continue;
-    cache.delete(key);
-    removed.push(entry);
+    if (entry.listeners.size > 0 && entry.loader) {
+      entry.value = undefined;
+      entry.updatedAt = 0;
+      entry.seq += 1;
+      entry.inflight = undefined;
+      commit(key, entry);
+      active.push([key, entry.loader, entry.staleMs ?? DEFAULT_STALE_MS]);
+    } else {
+      cache.delete(key);
+      removed.push(entry);
+    }
   }
   for (const entry of removed) notify(entry);
+  for (const [key, loader, staleMs] of active) {
+    void runFetch(key, loader, true, staleMs);
+  }
 }
 
 /** Clears the entire client query cache (call on sign-out or session reset). */

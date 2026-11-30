@@ -8,7 +8,7 @@ import { useQuery } from "@/lib/query";
 
 /** The owner's conditions for calling a batch done, each with what the studio measured, and what only he can judge. */
 export function DoneGate({ board }: { board: Board }) {
-  const { value: report, error, reload } = useQuery(`done:${board.batch.id}`, () => api.done(board.batch.id));
+  const { value: report, error, reload } = useQuery(`done:${board.batch.id}`, () => api.done(board.batch.id), { staleMs: 0 });
   const prevBoard = useRef(board);
   // Re-read when the board object changes after initial mount (e.g. after a pick).
   useEffect(() => {
