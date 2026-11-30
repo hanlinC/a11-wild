@@ -73,9 +73,11 @@ export class AttentionService {
     const list = await batches.list();
     if (list.length === 0) return [];
     const uniqueBrandIds = new Set(list.map((batch) => batch.brandId));
-    // Bulk-load all brands only when enough distinct brands appear to beat point reads; sparse dashboards avoid fetching unused brands.
-    const allBrands = uniqueBrandIds.size > 3 && brands.brands ? await brands.brands() : undefined;
-    const brandById = allBrands ? new Map(allBrands.map((kit) => [kit.id, kit])) : undefined;
+    // Kick off bulk brand load without blocking product/facts reads; sparse dashboards (<=3 brands) use point reads.
+    const brandMapPromise =
+      uniqueBrandIds.size > 3 && brands.brands
+        ? brands.brands().then((kits) => new Map(kits.map((kit) => [kit.id, kit])))
+        : undefined;
     const brandOf = new Map<string, ReturnType<typeof brands.brand>>();
     const productOf = new Map<string, ReturnType<typeof brands.product>>();
     const once = <T>(seen: Map<string, Promise<T>>, id: string, read: (id: string) => Promise<T>): Promise<T> => {
@@ -83,11 +85,15 @@ export class AttentionService {
       seen.set(id, known);
       return known;
     };
+    const readBrand = async (id: string) => {
+      const preloaded = (await brandMapPromise)?.get(id);
+      if (preloaded) return preloaded;
+      return once(brandOf, id, (brandId) => brands.brand(brandId));
+    };
     return Promise.all(
       list.map(async (batch): Promise<BatchLine> => {
-        const cachedBrand = brandById?.get(batch.brandId);
         const [brand, product, facts] = await Promise.all([
-          cachedBrand ? Promise.resolve(cachedBrand) : once(brandOf, batch.brandId, (id) => brands.brand(id)),
+          readBrand(batch.brandId),
           once(productOf, `${batch.brandId}#${batch.productId}`, () =>
             brands.productOf ? brands.productOf(batch.brandId, batch.productId) : brands.product(batch.productId),
           ),
