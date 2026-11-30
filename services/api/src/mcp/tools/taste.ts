@@ -302,7 +302,7 @@ export function tasteTools({ canon, tasteLog, swipe, reads, references, batches,
     defineTool({
       name: "showcase_upload_start",
       description:
-        "Starts a direct owner upload for a showcase ad or its WebP thumbnail. Owner only. Returns an uploadId and a short-lived presigned PUT URL.",
+        "Starts a direct owner upload for a showcase ad or its WebP thumbnail. Owner only. Returns an uploadId and a short-lived presigned PUT URL (send the PUT with the exact Content-Type and Content-Length headers matching `type` and `bytes`).",
       input: {
         type: z.enum(["image/jpeg", "image/png", "image/webp"]),
         bytes: z.number().int().min(1).max(SHOWCASE_UPLOAD_MAX_BYTES),
@@ -343,15 +343,8 @@ export function tasteTools({ canon, tasteLog, swipe, reads, references, batches,
           loose,
           savedBy: context.user.email,
         });
-        const page = await showcase.page();
-        return {
-          item,
-          counts: {
-            selectedAds: page.items.length,
-            brands: new Set(page.items.map((entry) => entry.brand)).size,
-            imagesMade: page.imagesMade,
-          },
-        };
+        const counts = await showcase.counts();
+        return { item, counts };
       },
     }),
   ];
