@@ -22,6 +22,14 @@ export class MadeCount {
     await this.table.add(PK, SK, "images", 1);
   }
 
+  /** Adds images generated outside the studio (e.g. another fal.ai tool) to the running total. */
+  async add(count: number): Promise<void> {
+    if (!Number.isInteger(count) || count < 1) {
+      throw new RangeError("count must be a positive integer");
+    }
+    await this.table.add(PK, SK, "images", count);
+  }
+
   async read(): Promise<Made> {
     const [counted, chosen] = await Promise.all([this.table.get<{ pk: string; sk: string; images?: number }>(PK, SK), this.references.count()]);
     return { images: MADE_BEFORE + (counted?.images ?? 0), chosen };
