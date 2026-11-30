@@ -1,88 +1,45 @@
 {
   "runs": [
     {
-      "at": "2026-11-30T13:33:36.058Z",
-      "commit": "310dcf6",
+      "at": "2026-11-30T13:51:18.103Z",
+      "commit": "dc7d38e-dirty",
+      "label": "initial baseline (pr-74)",
       "platform": "linux-x64-8cpu",
       "benchmarks": {
         "api.outreach.todayLists_600": {
-          "medianMs": 21.473,
-          "iqrMs": 0.835,
-          "p95Ms": 22.06
+          "medianMs": 4.346,
+          "iqrMs": 0.724,
+          "p95Ms": 8.105
         },
         "api.outreach.rowOf_all_600": {
-          "medianMs": 8.484,
-          "iqrMs": 0.416,
-          "p95Ms": 9.12
+          "medianMs": 4.875,
+          "iqrMs": 1.043,
+          "p95Ms": 5.842
         },
         "pixels.product_lock.cutout": {
-          "medianMs": 1109.224,
-          "iqrMs": 19.097,
-          "p95Ms": 1117.023
+          "medianMs": 165.329,
+          "iqrMs": 0.831,
+          "p95Ms": 165.997
         },
         "pixels.box_print.angles": {
-          "medianMs": 35.162,
-          "iqrMs": 0.306,
-          "p95Ms": 36.16
+          "medianMs": 10.029,
+          "iqrMs": 0.282,
+          "p95Ms": 10.657
         },
         "pixels.box_print.refine": {
-          "medianMs": 199.498,
-          "iqrMs": 6.527,
-          "p95Ms": 205.349
+          "medianMs": 192.713,
+          "iqrMs": 16.307,
+          "p95Ms": 210.991
         },
         "pixels.pack_check.region": {
-          "medianMs": 163.354,
-          "iqrMs": 3.268,
-          "p95Ms": 186.692
+          "medianMs": 0.635,
+          "iqrMs": 0.036,
+          "p95Ms": 0.75
         },
         "pixels.headline.layout_and_measure": {
-          "medianMs": 58.315,
-          "iqrMs": 0.698,
-          "p95Ms": 59.526
-        }
-      },
-      "label": "before (main)"
-    },
-    {
-      "at": "2026-11-30T13:46:15.657Z",
-      "commit": "415600f-dirty",
-      "label": "after (pr-74)",
-      "platform": "linux-x64-8cpu",
-      "benchmarks": {
-        "api.outreach.todayLists_600": {
-          "medianMs": 5.212,
-          "iqrMs": 0.752,
-          "p95Ms": 5.948
-        },
-        "api.outreach.rowOf_all_600": {
-          "medianMs": 5.404,
-          "iqrMs": 1.081,
-          "p95Ms": 6.449
-        },
-        "pixels.product_lock.cutout": {
-          "medianMs": 174.317,
-          "iqrMs": 5.25,
-          "p95Ms": 183.282
-        },
-        "pixels.box_print.angles": {
-          "medianMs": 9.986,
-          "iqrMs": 0.179,
-          "p95Ms": 11.493
-        },
-        "pixels.box_print.refine": {
-          "medianMs": 213.934,
-          "iqrMs": 5.373,
-          "p95Ms": 220.601
-        },
-        "pixels.pack_check.region": {
-          "medianMs": 0.695,
-          "iqrMs": 0.026,
-          "p95Ms": 0.817
-        },
-        "pixels.headline.layout_and_measure": {
-          "medianMs": 11.158,
-          "iqrMs": 0.357,
-          "p95Ms": 11.473
+          "medianMs": 19.238,
+          "iqrMs": 8.709,
+          "p95Ms": 31.414
         }
       }
     }
