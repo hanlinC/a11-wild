@@ -264,7 +264,7 @@ export function Showcase() {
                       <div
                         role="tablist"
                         aria-label="Showreel versions"
-                        className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] p-1 backdrop-blur-md"
+                        className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/[0.08] bg-white/[0.04] p-1 backdrop-blur-md"
                       >
                         {reels.map((entry, index) => {
                           const active = entry.id === activeReel.id;
