@@ -18,13 +18,16 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const BASELINE_PATH = path.join(ROOT, "benchmarks", "baseline.json");
 const HISTORY_PATH = path.join(ROOT, "benchmarks", "history.json");
 
-const args = new Set(process.argv.slice(2));
+const argv = process.argv.slice(2);
+const args = new Set(argv);
 const checkMode = args.has("--check");
 const recordMode = args.has("--record");
 const updateBaseline = args.has("--update-baseline");
 const ownerApproved = args.has("--i-have-owner-approval");
 const nodeOnly = args.has("--node-only");
 const pythonOnly = args.has("--python-only");
+const labelIdx = argv.indexOf("--label");
+const runLabel = labelIdx !== -1 && argv[labelIdx + 1] ? argv[labelIdx + 1] : undefined;
 
 if (updateBaseline && !ownerApproved) {
   console.error("Refused: updating benchmarks/baseline.json requires explicit owner authorisation (--i-have-owner-approval).");
@@ -62,7 +65,9 @@ function runPixelsBench() {
 
 function gitSha() {
   try {
-    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
+    const sha = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
+    const dirty = execFileSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" }).trim().length > 0;
+    return dirty ? `${sha}-dirty` : sha;
   } catch {
     return "unknown";
   }
@@ -77,18 +82,24 @@ const baseline = hasBaseline ? JSON.parse(fs.readFileSync(BASELINE_PATH, "utf8")
 
 const rows = [];
 const regressions = [];
+const missingBaselines = [];
 
 const currentPlatform = `${os.platform()}-${os.arch()}-${os.cpus().length}cpu`;
 const crossRunnerCi = process.env.CI === "true" && baseline && baseline.platform !== currentPlatform;
 
 for (const [name, current] of Object.entries(benchmarks)) {
   const base = baseline?.benchmarks?.[name];
-  const baseMaxPct = base?.maxRegressionPct ?? baseline?.defaultMaxRegressionPct ?? 25;
-  const maxPct = crossRunnerCi ? Math.max(baseMaxPct, baseline?.defaultCiMaxRegressionPct ?? 60) : baseMaxPct;
+  const maxPct =
+    base?.maxRegressionPct ??
+    (crossRunnerCi && baseline?.defaultCiMaxRegressionPct !== undefined
+      ? baseline.defaultCiMaxRegressionPct
+      : baseline?.defaultMaxRegressionPct ?? 25);
   const minDeltaMs = base?.minRegressionMs ?? baseline?.defaultMinRegressionMs ?? 2.0;
   let status = "NO BASELINE";
   let deltaStr = "—";
-  if (base) {
+  if (!base) {
+    missingBaselines.push(name);
+  } else {
     const diffMs = current.medianMs - base.medianMs;
     const pct = base.medianMs > 0 ? (diffMs / base.medianMs) * 100 : 0;
     deltaStr = `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}% (${diffMs >= 0 ? "+" : ""}${diffMs.toFixed(2)}ms)`;
@@ -119,16 +130,21 @@ for (const r of rows) {
 }
 
 if (updateBaseline) {
+  const mergedBenchmarks = {
+    ...(baseline?.benchmarks ?? {}),
+    ...Object.fromEntries(
+      Object.entries(benchmarks).map(([name, m]) => [name, { medianMs: m.medianMs, iqrMs: m.iqrMs, p95Ms: m.p95Ms }]),
+    ),
+  };
   const nextBaseline = {
     version: 1,
     updatedAt: new Date().toISOString(),
     commit: gitSha(),
-    platform: `${os.platform()}-${os.arch()}-${os.cpus().length}cpu`,
-    defaultMaxRegressionPct: 25,
-    defaultMinRegressionMs: 2.0,
-    benchmarks: Object.fromEntries(
-      Object.entries(benchmarks).map(([name, m]) => [name, { medianMs: m.medianMs, iqrMs: m.iqrMs, p95Ms: m.p95Ms }]),
-    ),
+    platform: currentPlatform,
+    defaultMaxRegressionPct: baseline?.defaultMaxRegressionPct ?? 25,
+    defaultCiMaxRegressionPct: baseline?.defaultCiMaxRegressionPct ?? 50,
+    defaultMinRegressionMs: baseline?.defaultMinRegressionMs ?? 2.0,
+    benchmarks: mergedBenchmarks,
   };
   fs.writeFileSync(BASELINE_PATH, `${JSON.stringify(nextBaseline, null, 2)}\n`);
   console.log(`\nUpdated ${path.relative(ROOT, BASELINE_PATH)} at commit ${nextBaseline.commit}.`);
@@ -139,7 +155,8 @@ if (recordMode) {
   history.runs.push({
     at: new Date().toISOString(),
     commit: gitSha(),
-    platform: `${os.platform()}-${os.arch()}-${os.cpus().length}cpu`,
+    ...(runLabel ? { label: runLabel } : {}),
+    platform: currentPlatform,
     benchmarks: Object.fromEntries(Object.entries(benchmarks).map(([name, m]) => [name, { medianMs: m.medianMs, iqrMs: m.iqrMs, p95Ms: m.p95Ms }])),
   });
   fs.writeFileSync(HISTORY_PATH, `${JSON.stringify(history, null, 2)}\n`);
@@ -149,6 +166,13 @@ if (recordMode) {
 if (checkMode) {
   if (!hasBaseline) {
     console.error("\nFAIL: benchmarks/baseline.json is missing.");
+    process.exit(1);
+  }
+  const expectedNames = Object.keys(baseline.benchmarks ?? {});
+  const unrunBaselines = !nodeOnly && !pythonOnly ? expectedNames.filter((name) => !(name in benchmarks)) : [];
+  if (missingBaselines.length > 0 || unrunBaselines.length > 0) {
+    if (missingBaselines.length > 0) console.error(`\nFAIL: missing baseline entries for: ${missingBaselines.join(", ")}`);
+    if (unrunBaselines.length > 0) console.error(`\nFAIL: baseline entries were not executed: ${unrunBaselines.join(", ")}`);
     process.exit(1);
   }
   if (regressions.length > 0) {
