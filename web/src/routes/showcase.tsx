@@ -7,7 +7,7 @@ import {
   type ShowcaseUploadType,
 } from "@a11-wild/shared";
 import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Play, Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Viewer } from "@/components/viewer";
 import { api, describeError } from "@/lib/api";
@@ -41,6 +41,7 @@ export function Showcase() {
   const [notice, setNotice] = useState<string>();
   const [reelStarted, setReelStarted] = useState(false);
   const [selectedReelId, setSelectedReelId] = useState<string>();
+  const reelTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const items = page?.items ?? [];
@@ -96,6 +97,21 @@ export function Showcase() {
     }
     setReelStarted(false);
     setSelectedReelId(id);
+  }
+
+  function onReelTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    if (reels.length < 2) return;
+    let next: number | undefined;
+    if (event.key === "ArrowRight") next = (index + 1) % reels.length;
+    else if (event.key === "ArrowLeft") next = (index - 1 + reels.length) % reels.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = reels.length - 1;
+    if (next === undefined) return;
+    event.preventDefault();
+    const target = reels[next];
+    if (!target) return;
+    selectReel(target.id);
+    reelTabRefs.current[next]?.focus();
   }
 
   async function move(id: string, delta: -1 | 1) {
@@ -250,15 +266,20 @@ export function Showcase() {
                         aria-label="Showreel versions"
                         className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] p-1 backdrop-blur-md"
                       >
-                        {reels.map((entry) => {
+                        {reels.map((entry, index) => {
                           const active = entry.id === activeReel.id;
                           return (
                             <button
                               key={entry.id}
+                              ref={(el) => {
+                                reelTabRefs.current[index] = el;
+                              }}
                               type="button"
                               role="tab"
                               aria-selected={active}
+                              tabIndex={active ? 0 : -1}
                               onClick={() => selectReel(entry.id)}
+                              onKeyDown={(event) => onReelTabKeyDown(event, index)}
                               className={`t-interactive rounded-full px-3.5 py-1 text-micro font-medium ${
                                 active
                                   ? "bg-white text-zinc-950 shadow-sm"
@@ -288,14 +309,14 @@ export function Showcase() {
                       <button
                         type="button"
                         onClick={startReel}
-                        aria-label={`Play ${activeReel.title ?? activeReel.label}`}
+                        aria-label={activeReel.title ?? `Play ${activeReel.label}`}
                         className="t-interactive group absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-t from-black/70 via-black/15 to-transparent hover:bg-black/30"
                       >
                         <span className="t-interactive grid size-16 place-items-center rounded-full border border-white/25 bg-white/15 text-white backdrop-blur-md group-hover:scale-105">
                           <Play className="ml-0.5 size-6 fill-current" />
                         </span>
                         <span className="mt-3 text-caption font-medium tracking-wide text-white/90">
-                          {activeReel.title ?? "Play Showreel"}
+                          {activeReel.title ?? `Play ${activeReel.label}`}
                         </span>
                       </button>
                     ) : null}
