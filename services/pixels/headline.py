@@ -214,10 +214,28 @@ def _layout(draw, path, sub_path, headline, subline, box_w, box_h, wght, sub_wgh
     # The writer who broke the lines with "|" chose them: the wrap adds no break of its own, and the size comes down instead.
     most = min(MAX_LINES, words.count("|") + 1) if "|" in words else MAX_LINES
 
-    def probe(size):
+    def fits_monotone_bound(size):
+        """Strictly monotonic upper-bound check: ignores non-monotonic cap_height accent jumps and stub checks."""
         hf = load_font(path, size, wght)
         hl = wrap(draw, words, hf, box_w)
         if not hl or len(hl) > most:
+            return False
+        lh = int(size * leading)
+        # With caps=True, cap_height(hf, hl[0]) is at least cap_height("H") <= lh; stepping down from the
+        # ceiling guarantees we never skip a larger size where an accented word wrapped onto line 2.
+        total = min(cap_height(hf, "H"), lh) + lh * (len(hl) - 1) if caps else lh * len(hl)
+        if subline:
+            sf = load_font(sub_path, max(8, int(size * sub_ratio)), sub_wght)
+            sl = wrap(draw, sub_words, sf, box_w)
+            if not sl or len(sl) > 2:
+                return False
+            total += int(size * gap) + int(sf.size * 1.2) * len(sl)
+        return total <= box_h
+
+    def probe(size):
+        hf = load_font(path, size, wght)
+        hl = wrap(draw, words, hf, box_w)
+        if not hl or len(hl) > most or (avoid_stub and stub(hl)):
             return None
         lh = int(size * leading)
         first = cap_height(hf, hl[0]) if caps else lh
@@ -234,25 +252,21 @@ def _layout(draw, path, sub_path, headline, subline, box_w, box_h, wght, sub_wgh
             return hf, hl, sf, sl, lh, sh
         return None
 
-    # Binary search the largest font size that fits the box (monotonic in size): O(log box_h) probes.
+    # Binary search the monotonic upper-bound ceiling in O(log box_h) probes, then step down for exact match.
     lo, hi = 8, int(box_h)
-    best_size, best_fit = 0, None
+    ceiling = 0
     while lo <= hi:
         mid = (lo + hi) // 2
-        fit = probe(mid)
-        if fit is not None:
-            best_size, best_fit = mid, fit
+        if fits_monotone_bound(mid):
+            ceiling = mid
             lo = mid + 1
         else:
             hi = mid - 1
-    if best_fit is None:
+    if ceiling == 0:
         return None
-    if not avoid_stub or not stub(best_fit[1]):
-        return best_fit
-    # `stub(hl)` is non-monotonic in size: step down from the exact fit ceiling until a non-stub wrap appears.
-    for size in range(best_size - 1, 7, -1):
+    for size in range(ceiling, 7, -1):
         fit = probe(size)
-        if fit is not None and not stub(fit[1]):
+        if fit is not None:
             return fit
     return None
 
