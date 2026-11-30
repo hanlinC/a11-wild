@@ -205,6 +205,8 @@ def main():
             im, draw, logo, font_path = make_headline_fixture()
 
             def run_headline():
+                # Clear font cache each round to mirror a fresh per-job directory in Lambda.
+                headline._load_font_cached.cache_clear()
                 headline.layout(
                     draw,
                     font_path,

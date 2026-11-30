@@ -28,8 +28,8 @@ function makeSyntheticProspects(count: number): ProspectFile[] {
     ];
     events.push({ id: `e-${id}-y`, type: "ad_yes", ad: 1, at: "2026-11-10T03:00:00.000Z", by: "owner" });
 
-    // ~45% contacted (step 0 sent); ~15% of siblings replied on the linked origin.
-    if (i % 10 < 4) {
+    // ~40% contacted (step 0 sent on i%10 in 1..4); ~10% of siblings (i%10 === 5) replied on linked origin i-1.
+    if (i % 10 >= 1 && i % 10 <= 4) {
       sends.push({
         step: 0,
         day: "2026-11-20",
@@ -38,7 +38,7 @@ function makeSyntheticProspects(count: number): ProspectFile[] {
         body: "Hi there",
         at: "2026-11-20T04:00:00.000Z",
       });
-    } else if (i % 5 === 0 && (i - 1) % 10 < 4) {
+    } else if (i % 10 === 5) {
       events.push({
         id: `e-${id}-r`,
         type: "reply",
