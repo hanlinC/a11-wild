@@ -66,18 +66,29 @@ export class ShowcaseService {
       this.deps.store.get(),
       this.deps.made.read(),
     ]);
-    const [items, reel, appendix] = await Promise.all([
+    const reelRefs =
+      media.reels && media.reels.length > 0
+        ? media.reels
+        : media.reel
+          ? [{ id: "classic", label: "Classic", ...media.reel }]
+          : [];
+    const [items, reels, appendix] = await Promise.all([
       Promise.all(refs.map((ref) => this.toItem(ref))),
-      media.reel
-        ? Promise.all([
-            this.deps.pictures.viewUrl(media.reel.key, SHOWCASE_LINK_SECONDS),
-            media.reel.posterKey ? this.deps.pictures.viewUrl(media.reel.posterKey, SHOWCASE_LINK_SECONDS) : undefined,
-          ]).then(([viewUrl, posterUrl]) => ({
+      Promise.all(
+        reelRefs.map(async (entry) => {
+          const [viewUrl, posterUrl] = await Promise.all([
+            this.deps.pictures.viewUrl(entry.key, SHOWCASE_LINK_SECONDS),
+            entry.posterKey ? this.deps.pictures.viewUrl(entry.posterKey, SHOWCASE_LINK_SECONDS) : undefined,
+          ]);
+          return {
+            id: entry.id,
+            label: entry.label,
             viewUrl,
             ...(posterUrl ? { posterUrl } : {}),
-            ...(media.reel?.title ? { title: media.reel.title } : {}),
-          }))
-        : null,
+            ...(entry.title ? { title: entry.title } : {}),
+          };
+        }),
+      ),
       media.appendix
         ? this.deps.pictures.viewUrl(media.appendix.key, SHOWCASE_LINK_SECONDS).then((viewUrl) => ({
             viewUrl,
@@ -86,7 +97,15 @@ export class ShowcaseService {
           }))
         : null,
     ]);
-    return { items, reel, appendix, imagesMade: made.images };
+    const primary = reels[0];
+    const reel = primary
+      ? {
+          viewUrl: primary.viewUrl,
+          ...(primary.posterUrl ? { posterUrl: primary.posterUrl } : {}),
+          ...(primary.title ? { title: primary.title } : {}),
+        }
+      : null;
+    return { items, reel, reels, appendix, imagesMade: made.images };
   }
 
   async startUpload(input: { type: string; bytes: number }): Promise<{ uploadId: string; putUrl: string }> {

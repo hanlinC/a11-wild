@@ -1588,9 +1588,28 @@ export interface ShowcaseItem {
   addedAt: string;
 }
 
+/** One stored showreel reference in S3. */
+export interface ShowcaseReelRef {
+  id: string;
+  key: string;
+  label: string;
+  title?: string;
+  posterKey?: string;
+}
+
+/** One signed showreel returned to the owner's showcase page. */
+export interface ShowcaseReel {
+  id: string;
+  label: string;
+  viewUrl: string;
+  posterUrl?: string;
+  title?: string;
+}
+
 /** Stored showcase-only media (excluded from the best-ads count and from AI writer references). */
 export interface ShowcaseMedia {
   reel?: { key: string; title?: string; posterKey?: string };
+  reels?: ShowcaseReelRef[];
   appendix?: { key: string; title?: string; note?: string };
 }
 
@@ -1598,6 +1617,7 @@ export interface ShowcaseMedia {
 export interface ShowcasePage {
   items: ShowcaseItem[];
   reel: { viewUrl: string; posterUrl?: string; title?: string } | null;
+  reels?: ShowcaseReel[];
   appendix: { viewUrl: string; title?: string; note?: string } | null;
   imagesMade: number;
 }

@@ -24,7 +24,7 @@ describe("owner showcase", () => {
     ).toBe(403);
 
     const page = await json(await studio.app.request("/api/showcase", { headers: { cookie: owner } }));
-    expect(page).toEqual({ items: [], reel: null, appendix: null, imagesMade: MADE_BEFORE });
+    expect(page).toEqual({ items: [], reel: null, reels: [], appendix: null, imagesMade: MADE_BEFORE });
   });
 
   it("uploads, lists, edits, reorders, and removes best ads in sync with references and made count", async () => {
@@ -200,5 +200,30 @@ describe("owner showcase", () => {
       imagesMade: number;
     };
     expect(page.imagesMade).toBe(MADE_BEFORE + 50);
+  });
+
+  it("returns multiple signed showreels in order while keeping primary reel compatibility", async () => {
+    const studio = await createStudio();
+    const owner = await sessionCookie(studio);
+
+    await studio.pictures.put("showcase/reel-v4.3.mp4", new Uint8Array([0x00, 0x00, 0x00, 0x18]), "video/mp4");
+    await studio.pictures.put("showcase/reel-v4.3-poster.jpg", JPEG, "image/jpeg");
+    await studio.pictures.put("showcase/reel-classic.mp4", new Uint8Array([0x00, 0x00, 0x00, 0x18]), "video/mp4");
+    await studio.deps.studio.showcaseStore.save({
+      reels: [
+        { id: "v43", label: "v4.3", title: "Play Showreel (v4.3)", key: "showcase/reel-v4.3.mp4", posterKey: "showcase/reel-v4.3-poster.jpg" },
+        { id: "classic", label: "Classic", title: "Play Classic Reel", key: "showcase/reel-classic.mp4" },
+      ],
+    });
+
+    const page = (await json(await studio.app.request("/api/showcase", { headers: { cookie: owner } }))) as {
+      reel: { viewUrl: string; posterUrl?: string; title?: string } | null;
+      reels: Array<{ id: string; label: string; viewUrl: string; posterUrl?: string; title?: string }>;
+    };
+    expect(page.reels).toHaveLength(2);
+    expect(page.reels[0]).toMatchObject({ id: "v43", label: "v4.3", title: "Play Showreel (v4.3)" });
+    expect(page.reels[0]?.posterUrl).toBeTruthy();
+    expect(page.reels[1]).toMatchObject({ id: "classic", label: "Classic", title: "Play Classic Reel" });
+    expect(page.reel?.viewUrl).toBe(page.reels[0]?.viewUrl);
   });
 });

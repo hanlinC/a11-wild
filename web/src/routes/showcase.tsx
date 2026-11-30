@@ -40,9 +40,19 @@ export function Showcase() {
   const [busyId, setBusyId] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [reelStarted, setReelStarted] = useState(false);
+  const [selectedReelId, setSelectedReelId] = useState<string>();
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const items = page?.items ?? [];
+  const reels = useMemo(() => {
+    if (page?.reels && page.reels.length > 0) return page.reels;
+    if (page?.reel) return [{ id: "default", label: "Showreel", ...page.reel }];
+    return [];
+  }, [page]);
+  const activeReel = useMemo(
+    () => reels.find((entry) => entry.id === selectedReelId) ?? reels[0] ?? null,
+    [reels, selectedReelId],
+  );
 
   const brands = useMemo(() => {
     const counts = new Map<string, number>();
@@ -75,6 +85,17 @@ export function Showcase() {
       node.muted = true;
       void node.play().catch(() => undefined);
     });
+  }
+
+  function selectReel(id: string) {
+    if (id === activeReel?.id) return;
+    const node = videoRef.current;
+    if (node) {
+      node.pause();
+      node.currentTime = 0;
+    }
+    setReelStarted(false);
+    setSelectedReelId(id);
   }
 
   async function move(id: string, delta: -1 | 1) {
@@ -220,13 +241,43 @@ export function Showcase() {
                 </dl>
               </div>
 
-              {page.reel ? (
+              {activeReel ? (
                 <div className="mx-auto w-full max-w-[400px] lg:mx-0">
+                  {reels.length > 1 ? (
+                    <div className="mb-3 flex justify-center lg:justify-start">
+                      <div
+                        role="tablist"
+                        aria-label="Showreel versions"
+                        className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] p-1 backdrop-blur-md"
+                      >
+                        {reels.map((entry) => {
+                          const active = entry.id === activeReel.id;
+                          return (
+                            <button
+                              key={entry.id}
+                              type="button"
+                              role="tab"
+                              aria-selected={active}
+                              onClick={() => selectReel(entry.id)}
+                              className={`t-interactive rounded-full px-3.5 py-1 text-micro font-medium ${
+                                active
+                                  ? "bg-white text-zinc-950 shadow-sm"
+                                  : "text-zinc-400 hover:text-white"
+                              }`}
+                            >
+                              {entry.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
                   <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-zinc-950 ring-1 ring-white/[0.12] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.9)]">
                     <video
+                      key={activeReel.id}
                       ref={videoRef}
-                      src={page.reel.viewUrl}
-                      poster={page.reel.posterUrl}
+                      src={activeReel.viewUrl}
+                      poster={activeReel.posterUrl}
                       controls={reelStarted}
                       playsInline
                       preload="none"
@@ -237,14 +288,14 @@ export function Showcase() {
                       <button
                         type="button"
                         onClick={startReel}
-                        aria-label="Play showreel"
+                        aria-label={`Play ${activeReel.title ?? activeReel.label}`}
                         className="t-interactive group absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-t from-black/70 via-black/15 to-transparent hover:bg-black/30"
                       >
                         <span className="t-interactive grid size-16 place-items-center rounded-full border border-white/25 bg-white/15 text-white backdrop-blur-md group-hover:scale-105">
                           <Play className="ml-0.5 size-6 fill-current" />
                         </span>
                         <span className="mt-3 text-caption font-medium tracking-wide text-white/90">
-                          {page.reel.title ?? "Play Showreel"}
+                          {activeReel.title ?? "Play Showreel"}
                         </span>
                       </button>
                     ) : null}
