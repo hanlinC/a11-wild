@@ -216,9 +216,9 @@ attTable.gets = 0;
 attTable.queries = 0;
 await attention.read("owner");
 const attentionIo = { gets: attTable.gets, queries: attTable.queries };
-// Enforce the DynamoDB read budget in CI: 1 bulk brand query + <=60 direct productOf gets (down from 180 gets).
-if (attentionIo.gets > 60 || attentionIo.queries > 2) {
-  throw new Error(`AttentionService DynamoDB read budget exceeded: gets=${attentionIo.gets} (max 60), queries=${attentionIo.queries} (max 2)`);
+// Enforce the BrandStore DynamoDB read budget in CI: 1 bulk brand query + <=60 direct productOf gets (down from 180 gets).
+if (attentionIo.gets > 60 || attentionIo.queries > 1) {
+  throw new Error(`AttentionService DynamoDB read budget exceeded: gets=${attentionIo.gets} (max 60), queries=${attentionIo.queries} (max 1)`);
 }
 const attentionMetrics = await measure(async () => {
   await attention.read("owner");
