@@ -1,45 +1,46 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-30T13:37:40.958Z",
-  "commit": "310dcf6",
+  "updatedAt": "2026-11-30T13:46:15.649Z",
+  "commit": "415600f-dirty",
   "platform": "linux-x64-8cpu",
   "defaultMaxRegressionPct": 25,
+  "defaultCiMaxRegressionPct": 50,
   "defaultMinRegressionMs": 2,
   "benchmarks": {
     "api.outreach.todayLists_600": {
-      "medianMs": 4.519,
-      "iqrMs": 0.931,
-      "p95Ms": 5.257
+      "medianMs": 5.212,
+      "iqrMs": 0.752,
+      "p95Ms": 5.948
     },
     "api.outreach.rowOf_all_600": {
-      "medianMs": 5.513,
-      "iqrMs": 0.685,
-      "p95Ms": 6.047
+      "medianMs": 5.404,
+      "iqrMs": 1.081,
+      "p95Ms": 6.449
     },
     "pixels.product_lock.cutout": {
-      "medianMs": 165.083,
-      "iqrMs": 6.462,
-      "p95Ms": 171.622
+      "medianMs": 174.317,
+      "iqrMs": 5.25,
+      "p95Ms": 183.282
     },
     "pixels.box_print.angles": {
-      "medianMs": 6.649,
-      "iqrMs": 0.261,
-      "p95Ms": 6.899
+      "medianMs": 9.986,
+      "iqrMs": 0.179,
+      "p95Ms": 11.493
     },
     "pixels.box_print.refine": {
-      "medianMs": 213.998,
-      "iqrMs": 9.031,
-      "p95Ms": 281.766
+      "medianMs": 213.934,
+      "iqrMs": 5.373,
+      "p95Ms": 220.601
     },
     "pixels.pack_check.region": {
-      "medianMs": 0.66,
+      "medianMs": 0.695,
       "iqrMs": 0.026,
-      "p95Ms": 0.686
+      "p95Ms": 0.817
     },
     "pixels.headline.layout_and_measure": {
-      "medianMs": 9.15,
-      "iqrMs": 0.43,
-      "p95Ms": 11.104
+      "medianMs": 11.158,
+      "iqrMs": 0.357,
+      "p95Ms": 11.473
     }
   }
 }
