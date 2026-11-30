@@ -202,28 +202,60 @@ describe("owner showcase", () => {
     expect(page.imagesMade).toBe(MADE_BEFORE + 50);
   });
 
-  it("returns multiple signed showreels in order while keeping primary reel compatibility", async () => {
+  it("returns multiple signed showreels in order, respects explicit empty reels, and supports owner MCP reel upload", async () => {
     const studio = await createStudio();
     const owner = await sessionCookie(studio);
+    await sessionCookie(studio, "member");
+    await approvedClient(studio);
 
-    await studio.pictures.put("showcase/reel-v4.3.mp4", new Uint8Array([0x00, 0x00, 0x00, 0x18]), "video/mp4");
-    await studio.pictures.put("showcase/reel-v4.3-poster.jpg", JPEG, "image/jpeg");
-    await studio.pictures.put("showcase/reel-classic.mp4", new Uint8Array([0x00, 0x00, 0x00, 0x18]), "video/mp4");
+    // Explicit empty reels list does not restore a stored legacy reel
     await studio.deps.studio.showcaseStore.save({
-      reels: [
-        { id: "v43", label: "v4.3", title: "Play Showreel (v4.3)", key: "showcase/reel-v4.3.mp4", posterKey: "showcase/reel-v4.3-poster.jpg" },
-        { id: "classic", label: "Classic", title: "Play Classic Reel", key: "showcase/reel-classic.mp4" },
-      ],
+      reel: { key: "showcase/reel-classic.mp4", title: "Classic" },
+      reels: [],
     });
+    const emptyPage = (await json(await studio.app.request("/api/showcase", { headers: { cookie: owner } }))) as {
+      reel: unknown;
+      reels: unknown[];
+    };
+    expect(emptyPage.reels).toEqual([]);
+    expect(emptyPage.reel).toBeNull();
+
+    // Legacy single reel migrates cleanly when owner uploads a new reel via MCP
+    await studio.pictures.put("showcase/reel-classic.mp4", new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]), "video/mp4");
+    await studio.deps.studio.showcaseStore.save({
+      reel: { key: "showcase/reel-classic.mp4", title: "Classic Reel" },
+    });
+
+    const memberDenied = await callTool(studio, "showcase_reel_upload_start", { type: "video/mp4", bytes: 12 }, { sub: "sub-member" });
+    expect(memberDenied.error).toMatch(/owner/i);
+
+    const mp4 = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
+    const vidUp = await callTool(studio, "showcase_reel_upload_start", { type: "video/mp4", bytes: mp4.byteLength });
+    expect(vidUp.error).toBeUndefined();
+    const posterUp = await callTool(studio, "showcase_reel_upload_start", { type: "image/jpeg", bytes: JPEG.byteLength });
+    expect(posterUp.error).toBeUndefined();
+
+    await studio.pictures.put(`outreach/inbox/showcase/${vidUp.value.uploadId}`, mp4, "video/mp4");
+    await studio.pictures.put(`outreach/inbox/showcase/${posterUp.value.uploadId}`, JPEG, "image/jpeg");
+
+    const added = await callTool(studio, "showcase_reel_add", {
+      id: "v4.3",
+      label: "v4.3",
+      title: "Play Showreel (v4.3)",
+      videoUploadId: vidUp.value.uploadId,
+      posterUploadId: posterUp.value.uploadId,
+      primary: true,
+    });
+    expect(added.error).toBeUndefined();
 
     const page = (await json(await studio.app.request("/api/showcase", { headers: { cookie: owner } }))) as {
       reel: { viewUrl: string; posterUrl?: string; title?: string } | null;
       reels: Array<{ id: string; label: string; viewUrl: string; posterUrl?: string; title?: string }>;
     };
     expect(page.reels).toHaveLength(2);
-    expect(page.reels[0]).toMatchObject({ id: "v43", label: "v4.3", title: "Play Showreel (v4.3)" });
+    expect(page.reels[0]).toMatchObject({ id: "v4.3", label: "v4.3", title: "Play Showreel (v4.3)" });
     expect(page.reels[0]?.posterUrl).toBeTruthy();
-    expect(page.reels[1]).toMatchObject({ id: "classic", label: "Classic", title: "Play Classic Reel" });
+    expect(page.reels[1]).toMatchObject({ id: "classic", label: "Classic", title: "Classic Reel" });
     expect(page.reel?.viewUrl).toBe(page.reels[0]?.viewUrl);
   });
 });

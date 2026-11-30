@@ -1570,6 +1570,9 @@ export interface Attention {
 export const SHOWCASE_UPLOAD_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
 export type ShowcaseUploadType = keyof typeof SHOWCASE_UPLOAD_TYPES;
 export const SHOWCASE_UPLOAD_MAX_BYTES = 8_000_000;
+export const SHOWCASE_REEL_UPLOAD_TYPES = { ...SHOWCASE_UPLOAD_TYPES, "video/mp4": "mp4" } as const;
+export type ShowcaseReelUploadType = keyof typeof SHOWCASE_REEL_UPLOAD_TYPES;
+export const SHOWCASE_REEL_MAX_BYTES = 50_000_000;
 
 /** One best ad on the owner's private showcase page (also an AI reference ad). */
 export interface ShowcaseItem {
