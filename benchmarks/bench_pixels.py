@@ -48,9 +48,9 @@ def measure(fn, warmup=1, rounds=7):
     samples = []
     for _ in range(rounds):
         gc.collect()
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         fn()
-        samples.append((time.perf_counter() - t0) * 1000.0)
+        samples.append((time.process_time() - t0) * 1000.0)
     ordered = sorted(samples)
     med = statistics.median(ordered)
     q1 = ordered[max(0, len(ordered) // 4)]
