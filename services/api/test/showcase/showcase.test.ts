@@ -174,19 +174,27 @@ describe("owner showcase", () => {
     expect(await studio.pictures.read(thumbKey, 1024)).toBeUndefined();
   });
 
-  it("lets only the owner increment the made image count via made_add", async () => {
+  it("lets only the owner record external batches idempotently via made_add", async () => {
     const studio = await createStudio();
     const owner = await sessionCookie(studio);
     await sessionCookie(studio, "member");
     await approvedClient(studio);
 
-    const refused = await callTool(studio, "made_add", { count: 50 }, { sub: "sub-member" });
+    const refused = await callTool(studio, "made_add", { count: 50, key: "2026-11-30-ext" }, { sub: "sub-member" });
     expect(refused.error).toMatch(/owner/i);
 
-    const result = await callTool(studio, "made_add", { count: 50 });
-    expect(result.error).toBeUndefined();
-    expect(result.value.made.images).toBe(MADE_BEFORE + 50);
-    expect(result.value.counts.imagesMade).toBe(MADE_BEFORE + 50);
+    const first = await callTool(studio, "made_add", { count: 50, key: "2026-11-30-ext" });
+    expect(first.error).toBeUndefined();
+    expect(first.value.added).toBe(true);
+    expect(first.value.made.images).toBe(MADE_BEFORE + 50);
+    expect(first.value.counts.imagesMade).toBe(MADE_BEFORE + 50);
+
+    // Retrying with the same key is a safe no-op and does not double-count.
+    const retry = await callTool(studio, "made_add", { count: 50, key: "2026-11-30-ext" });
+    expect(retry.error).toBeUndefined();
+    expect(retry.value.added).toBe(false);
+    expect(retry.value.made.images).toBe(MADE_BEFORE + 50);
+    expect(retry.value.counts.imagesMade).toBe(MADE_BEFORE + 50);
 
     const page = (await json(await studio.app.request("/api/showcase", { headers: { cookie: owner } }))) as {
       imagesMade: number;

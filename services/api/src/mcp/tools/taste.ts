@@ -352,16 +352,17 @@ export function tasteTools({ canon, tasteLog, swipe, reads, references, batches,
     defineTool({
       name: "made_add",
       description:
-        "Adds externally generated images (e.g. batches run in another tool) to the studio's total image count. Owner only. Returns the updated made and showcase counts.",
+        "Records externally generated images (e.g. batches run in another tool) under an idempotency key so retries never double-count. Owner only. Returns whether the batch was newly recorded and the updated counts.",
       input: {
         count: z.number().int().min(1).max(10_000),
+        key: words(80).describe("Unique idempotency key for this external batch (e.g. '2026-11-30-zaccha')."),
       },
       writes: true,
-      handler: async ({ count }, context) => {
+      handler: async ({ count, key }, context) => {
         if (context.user.role !== "owner") throw new Refusal("Only the owner can update the image count.");
-        await made.add(count);
-        const [totals, counts] = await Promise.all([made.read(), showcase.counts()]);
-        return { made: totals, counts };
+        const added = await made.add(count, key);
+        const counts = await showcase.counts();
+        return { added, made: { images: counts.imagesMade, chosen: counts.selectedAds }, counts };
       },
     }),
   ];
