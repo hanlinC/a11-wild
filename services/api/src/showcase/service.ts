@@ -248,6 +248,18 @@ export class ShowcaseService {
     if (input.posterUploadId !== undefined && !ID.test(input.posterUploadId)) {
       throw new Refusal("This is not the id of a poster upload.");
     }
+    const media = await this.deps.store.get();
+    const existing: ShowcaseReelRef[] =
+      media.reels !== undefined
+        ? media.reels
+        : media.reel
+          ? [{ id: "classic", label: "Classic", ...media.reel }]
+          : [];
+    const withoutDup = existing.filter((item) => item.id !== input.id);
+    if (withoutDup.length >= SHOWCASE_REELS_MAX) {
+      throw new Refusal(`The studio keeps ${SHOWCASE_REELS_MAX} showreels or fewer.`);
+    }
+
     const videoInbox = inboxKey(input.videoUploadId);
     const videoBody = await this.deps.pictures.read(videoInbox, SHOWCASE_REEL_MAX_BYTES);
     if (!videoBody) throw new Refusal("The showreel video did not arrive, or it is over 50 MB. Upload it again.");
@@ -274,13 +286,6 @@ export class ShowcaseService {
     await this.deps.pictures.put(videoKey, videoBody, "video/mp4");
     await this.deps.pictures.remove(videoInbox);
 
-    const media = await this.deps.store.get();
-    const existing: ShowcaseReelRef[] =
-      media.reels !== undefined
-        ? media.reels
-        : media.reel
-          ? [{ id: "classic", label: "Classic", ...media.reel }]
-          : [];
     const entry: ShowcaseReelRef = {
       id: input.id,
       label: input.label,
@@ -288,10 +293,6 @@ export class ShowcaseService {
       ...(posterKey ? { posterKey } : {}),
       ...(input.title ? { title: input.title } : {}),
     };
-    const withoutDup = existing.filter((item) => item.id !== input.id);
-    if (withoutDup.length >= SHOWCASE_REELS_MAX) {
-      throw new Refusal(`The studio keeps ${SHOWCASE_REELS_MAX} showreels or fewer.`);
-    }
     const reels = input.primary !== false ? [entry, ...withoutDup] : [...withoutDup, entry];
     await this.deps.store.save({ ...media, reels });
     return Promise.all(
