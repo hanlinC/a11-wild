@@ -70,11 +70,11 @@ export class AttentionService {
 
   private async batches(): Promise<BatchLine[]> {
     const { batches, brands } = this.deps;
-    const [list, allBrands] = await Promise.all([
-      batches.list(),
-      brands.brands ? brands.brands() : Promise.resolve(undefined),
-    ]);
-    // One partition query for all brands when available; fall back to deduplicated point reads otherwise.
+    const list = await batches.list();
+    if (list.length === 0) return [];
+    const uniqueBrandIds = new Set(list.map((batch) => batch.brandId));
+    // Bulk-load all brands only when enough distinct brands appear to beat point reads; sparse dashboards avoid fetching unused brands.
+    const allBrands = uniqueBrandIds.size > 3 && brands.brands ? await brands.brands() : undefined;
     const brandById = allBrands ? new Map(allBrands.map((kit) => [kit.id, kit])) : undefined;
     const brandOf = new Map<string, ReturnType<typeof brands.brand>>();
     const productOf = new Map<string, ReturnType<typeof brands.product>>();
