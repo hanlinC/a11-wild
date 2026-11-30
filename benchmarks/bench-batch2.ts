@@ -203,9 +203,12 @@ const { store: outreachStore } = await setupOutreachTable(600);
 const storeAllMetrics = await measure(async () => {
   await outreachStore.all();
 });
+const lookupIds = Array.from({ length: 20 }, (_, i) => String(15 + i * 29).padStart(5, "0"));
 const storeSingleMetrics = await measure(async () => {
-  const found = await outreachStore.file("00300");
-  if (!found) throw new Error("missing prospect 00300");
+  for (const id of lookupIds) {
+    const found = await outreachStore.file(id);
+    if (!found) throw new Error(`missing prospect ${id}`);
+  }
 });
 
 const { table: attTable, attention } = await setupAttention(60, 120);
@@ -213,6 +216,10 @@ attTable.gets = 0;
 attTable.queries = 0;
 await attention.read("owner");
 const attentionIo = { gets: attTable.gets, queries: attTable.queries };
+// Enforce the DynamoDB read budget in CI: 1 bulk brand query + <=60 direct productOf gets (down from 180 gets).
+if (attentionIo.gets > 60 || attentionIo.queries > 2) {
+  throw new Error(`AttentionService DynamoDB read budget exceeded: gets=${attentionIo.gets} (max 60), queries=${attentionIo.queries} (max 2)`);
+}
 const attentionMetrics = await measure(async () => {
   await attention.read("owner");
 });
@@ -220,9 +227,11 @@ const attentionMetrics = await measure(async () => {
 const { brands: brandList, batches: batchLines } = makeBrandFixtures(200, 300);
 const keystrokes = ["", "s", "se", "ser", "seru", "serum", "serum 1", "brand", "brand 4", "cream 9"];
 const brandsMetrics = await measure(() => {
-  const { enriched } = indexBrands(brandList, batchLines, true);
   let total = 0;
-  for (const q of keystrokes) total += filterBrands(enriched, q, "all").length;
+  for (let rep = 0; rep < 15; rep++) {
+    const { enriched } = indexBrands(brandList, batchLines, true);
+    for (const q of keystrokes) total += filterBrands(enriched, q, "all").length;
+  }
   if (total === 0) throw new Error("unexpected empty");
 });
 
