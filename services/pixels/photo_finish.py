@@ -208,22 +208,23 @@ def grain(a, p, k, scale, rng, cv2):
     h, w = a.shape[:2]
     sig = max(p["grain_px"] * scale, 0.3)
 
+    def field():
+        n = cv2.GaussianBlur(rng.standard_normal((h, w)).astype(np.float32), (0, 0), sig)
+        _, sd = cv2.meanStdDev(n)
+        n *= np.float32(1.0 / max(float(sd[0, 0]), 1e-6))
+        return n
+
     y = luma(a)
     # Strongest in the mid-tones, weaker in the deep shadows and bright highlights (film), never zero.
     wgt = np.float32(0.25) + np.float32(0.75) * np.clip(np.float32(4.0) * y * (np.float32(1.0) - y), np.float32(0.0), np.float32(1.0)) ** np.float32(0.8)
     amp = np.float32(p["grain_amp"] * k) * wgt
-    lum_n = cv2.GaussianBlur(rng.standard_normal((h, w), dtype=np.float32), (0, 0), sig)
-    _, lum_sd = cv2.meanStdDev(lum_n)
-    lum_n *= np.float32(1.0 / max(float(lum_sd[0, 0]), 1e-6))
+    lum_n = field()
     lum_n *= amp
     out = a + lum_n[..., None]
     ca = p["grain_chroma"]
     if ca > 0:
-        # Blur all 3 chroma channels in a single SIMD OpenCV pass and measure per-channel std via cv2.meanStdDev.
-        chroma = cv2.GaussianBlur(rng.standard_normal((h, w, 3), dtype=np.float32), (0, 0), sig)
-        _, ch_sd = cv2.meanStdDev(chroma)
-        inv_sd = (1.0 / np.maximum(ch_sd[:, 0], 1e-6)).astype(np.float32)
-        chroma *= inv_sd
+        # Preserve the exact per-channel PRNG draw order (lum, R, G, B) so --seed stays bit-identical.
+        chroma = np.stack([field(), field(), field()], -1)
         chroma -= luma(chroma)[..., None]  # colour only: no change in luma()
         chroma *= (amp * np.float32(ca))[..., None]
         out += chroma
