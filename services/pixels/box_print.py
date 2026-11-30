@@ -210,19 +210,28 @@ def _projection_energy(values):
     return float(np.dot(counts, counts))
 
 
-def _coarse_to_fine(score_fn, lo, hi, coarse_step=1.0, fine_step=0.1, pad=1.5):
+def _coarse_to_fine(score_fn, lo, hi, coarse_step=0.5, fine_step=0.1, pad=0.6, top_k=3):
+    coarse = [(score_fn(float(x)), float(x)) for x in np.arange(lo, hi + 1e-6, coarse_step)]
+    coarse.sort(key=lambda item: item[0], reverse=True)
+    seeds = []
+    for _, x in coarse:
+        if all(abs(x - s) > pad for s in seeds):
+            seeds.append(x)
+            if len(seeds) >= top_k:
+                break
     best_v, best_x = -1.0, lo
-    for x in np.arange(lo, hi + 1e-6, coarse_step):
-        v = score_fn(float(x))
-        if v > best_v:
-            best_v, best_x = v, float(x)
-    f_lo = max(lo, best_x - pad)
-    f_hi = min(hi, best_x + pad)
-    best_v, best_x = -1.0, f_lo
-    for x in np.arange(f_lo, f_hi + 1e-6, fine_step):
-        v = score_fn(float(x))
-        if v > best_v:
-            best_v, best_x = v, float(x)
+    visited = set()
+    for seed in seeds:
+        f_lo = max(lo, seed - pad)
+        f_hi = min(hi, seed + pad)
+        for x in np.arange(f_lo, f_hi + 1e-6, fine_step):
+            xr = round(float(x), 4)
+            if xr in visited:
+                continue
+            visited.add(xr)
+            v = score_fn(xr)
+            if v > best_v:
+                best_v, best_x = v, xr
     return best_x
 
 
