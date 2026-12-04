@@ -9,7 +9,7 @@ import type { BriefStore } from "../../brief/store.js";
 import type { CopyStore } from "../../copy/store.js";
 import type { CriticStore } from "../../critic/store.js";
 import type { FactStore } from "../../facts/store.js";
-import { BURST_MAX, BURST_MIN, burstFaults, ELEMENTS_MAX, HEADLINE_WORDS_MAX, ideaFaults, IDEAS_PER_BATCH, PER_STAGE_MIN, photoNames, SUBLINE_WORDS_MAX, WORDS_MAX } from "../../ideas/checks.js";
+import { BURST_MAX, BURST_MIN, burstFaults, copyWarnings, ELEMENTS_MAX, HEADLINE_WORDS_MAX, ideaFaults, IDEAS_PER_BATCH, PER_STAGE_MIN, photoNames, SUBLINE_WORDS_MAX, WORDS_MAX } from "../../ideas/checks.js";
 import type { TruthStore } from "../../truth/store.js";
 import type { OutreachDesk } from "../../outreach/desk.js";
 import { defineTool, Refusal, type ToolDefinition } from "../registry.js";
@@ -245,10 +245,12 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
         } else {
           await batches.saveIdeas(batchId, saved, context.user.email);
         }
+        const warnings = worded ? copyWarnings(clean, names) : [];
         const moved = refiningV1 ? batch : await batches.move(batch, "ideas", "ideas_save");
         return {
           state: moved.state,
           ideas: saved,
+          ...(warnings.length > 0 ? { warnings } : {}),
           nextStep: batch.format === "other" ? "save the text spec (spec_save)" : stepAfter({ kind: batch.kind, state: moved.state }),
           ...(batch.format === "other" ? { note: CANNOT_RENDER } : {}),
         };

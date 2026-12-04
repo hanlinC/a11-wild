@@ -181,9 +181,6 @@ export class RenderService {
     }
     if (input.redo !== undefined && input.kind !== "draft") throw new Refusal("You can use redo only for a v1 or v2 draft, not a rough or final.");
     if (input.redo !== undefined && batch.kind === "v3") throw new Refusal("A concept ad (v3) uses draft, not redo.");
-    if (input.redo !== undefined && batch.purpose === "outreach") {
-      throw new Refusal("In an outreach batch, a draft with a warning stays pickable, so it is not made again.");
-    }
     if (input.redo !== undefined && (batch.state === "checked" || batch.state === "waiting_pick")) {
       throw new Refusal(REDO_AFTER_RANK);
     }

@@ -192,10 +192,10 @@ export function pixelTools({ pixels }: { pixels: PixelService }): ToolDefinition
     defineTool({
       name: "photo_finish",
       description:
-        "Gives a final the finish of a real camera: tone, a little softness, halation, lens fall-off and grain. Free. Run it once on each final, after its checks pass, on the final or on its repair; a batch is finished only when each final has it. The same final gets the same grain each time. Name the logo's box in sharp so it stays crisp, and the brand's colours in keep so they stay exact. The reply is a job: pixel_status gives the picture.",
+        "Gives a draft or a final the finish of a real camera: tone, a little softness, halation, lens fall-off and grain. Free. Run it on every v2 draft (after any product_reprint and before type_set) so drafts look photographed rather than raw AI, and on every final (after its checks pass, before type_set); a batch is finished only when each final has it. The same picture gets the same grain each time. Name the logo's box in sharp so it stays crisp, and the brand's colours in keep so they stay exact. The reply is a job: pixel_status gives the picture.",
       input: {
         batchId: id,
-        imageId: id.describe("A final, or a reprint or swap of a final."),
+        imageId: id.describe("A draft or a final, or a reprint or swap of one."),
         strength: z.number().min(0).max(2).default(1).describe("0 is no change, 1 is the tuned look."),
         sharp: z.array(z.tuple([fraction, fraction, fraction, fraction])).max(6).default([]).describe("Boxes to keep crisp, as shares of the picture: x0,y0,x1,y1. The logo, and small print."),
         keep: z.array(colour).max(6).default([]).describe("Brand colours as RRGGBB that tone and halation leave exact."),

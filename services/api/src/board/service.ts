@@ -67,7 +67,8 @@ export const pickedStamp = (pick: OwnerPick, all: BatchImage[]): BatchImage | un
   if (!pick.imageId) return undefined;
   const draft = all.find((image) => image.id === pick.imageId);
   const counted = draft ? countedOf(draft, all) : undefined;
-  const onCounted = counted ? all.filter((image) => image.kind === "typeset" && image.wordsVersion === undefined && image.fromId === counted.id) : [];
+  const on = counted ? (finishOf(counted, all) ?? counted) : undefined;
+  const onCounted = on ? all.filter((image) => image.kind === "typeset" && image.wordsVersion === undefined && image.fromId === on.id) : [];
   const pool = onCounted.length > 0 ? onCounted : all.filter((image) => image.kind === "typeset" && image.wordsVersion === undefined && image.rootId === pick.imageId);
   return pool.sort((one, other) => other.createdAt.localeCompare(one.createdAt))[0];
 };
@@ -146,8 +147,8 @@ export class BoardService implements FinalRule {
         [...list].sort((a, b) => (asked.get(a.id)?.number ?? 0) - (asked.get(b.id)?.number ?? 0)).map(async (image, index) => {
           const counted = countedOf(image, all);
           const finish = finishOf(counted, all);
-          // The words (or v1 logo) go on a draft as it counts now, and on a final after its real-camera finish.
-          const on = image.kind === "final" ? (finish ?? counted) : counted;
+          // The words (or v1 logo) go after the real-camera finish when present (required on finals, optional on drafts).
+          const on = finish ?? counted;
           const words = hasWords(batch.kind) ? typesetOf(on, all, approved.find((copy) => copy.ideaId === image.ideaId)) : logoOf(on, all);
           return {
             number: asked.get(image.id)?.number ?? index + 1,
@@ -344,15 +345,17 @@ export class BoardService implements FinalRule {
           missing.push(...(await this.needs(batch, counted, hasPack, found, all)));
           // The owner judges an ad, not a bare photo: each draft carries the approved words and/or real logo before he sees it.
           const out = rejected(judgedIn(batch, found.get(counted.id)));
-          const logo = !hasWords(batch.kind) ? logoOf(counted, all) : undefined;
-          if (hasWords(batch.kind)) missing.push(...this.wordNeeds(batch, counted, typesetOf(counted, all, words), found, "draft", out));
+          const on = finishOf(counted, all) ?? counted;
+          const logo = !hasWords(batch.kind) ? logoOf(on, all) : undefined;
+          if (hasWords(batch.kind)) missing.push(...this.wordNeeds(batch, counted, typesetOf(on, all, words), found, "draft", out));
           else if (hasLogo || logo) missing.push(...this.logoNeeds(batch, counted, logo, found, "draft", out));
         }
         // A rank counts while it is of the pictures the owner sees now: a repair made after it, or words set after it, needs a new rank.
         const judged = new Map(ranks.get(idea.id)?.order.map((place) => [place.imageId, place.shownId]));
         const seen = (image: BatchImage) => {
           const counted = countedOf(image, all);
-          return (hasWords(batch.kind) ? typesetOf(counted, all, words) : logoOf(counted, all)) ?? counted;
+          const on = finishOf(counted, all) ?? counted;
+          return (hasWords(batch.kind) ? typesetOf(on, all, words) : logoOf(on, all)) ?? counted;
         };
         // The owner sees every draft of an outreach batch and picks one himself, so no critic ranks them.
         if (batch.purpose !== "outreach" && !mine.every((image) => judged.get(image.id) === seen(image).id)) {
@@ -525,7 +528,8 @@ export class BoardService implements FinalRule {
     const counted = countedOf(image, all);
     // A draft of an ad with words is judged with its words on: a composition that cannot hold them is rejected too.
     const batch = await batches.get(batchId);
-    const words = hasWords(batch.kind) ? typesetOf(counted, all, (await copy.list(batchId)).find((entry) => entry.ideaId === image.ideaId)) : logoOf(counted, all);
+    const on = finishOf(counted, all) ?? counted;
+    const words = hasWords(batch.kind) ? typesetOf(on, all, (await copy.list(batchId)).find((entry) => entry.ideaId === image.ideaId)) : logoOf(on, all);
     for (const found of [await checks.get(batchId, counted.id), words ? await checks.get(batchId, words.id) : undefined]) {
       const defect = defectOf(found);
       if (defect) return `${defect.code} (${defect.note})`;
