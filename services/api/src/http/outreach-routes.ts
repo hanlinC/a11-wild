@@ -40,6 +40,7 @@ const BODY = {
   route: NONE,
   kind: z.strictObject({ kind: z.enum(["product", "service"]) }),
   choose: NONE,
+  unpark: NONE,
   remove: NONE,
 } as const;
 /** The owner's choice among the drafts of a brand. */
@@ -341,6 +342,7 @@ export function outreachRoutes(
   write("route", (id) => sequence.confirmRoute(id));
   write("kind", (id, body) => sequence.setKind(id, body.kind, "owner"));
   write("choose", (id) => sequence.choose(id));
+  write("unpark", (id) => sequence.unpark(id));
   write("remove", async (id) => {
     const file = await store.file(id);
     // A picture the owner uploaded to try the page goes with the test prospect, and only with a test prospect: a real one is refused below with its pictures untouched.

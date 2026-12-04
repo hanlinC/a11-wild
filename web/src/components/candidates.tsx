@@ -134,7 +134,7 @@ export function Candidates({ id, brand, candidates, done }: { id: string; brand:
         none ? (
           ask(
             "none",
-            "What is missing, in one line? The agent reads it for one more try. After a second no the brand is parked.",
+            "What's missing? Saved for your next manual agent run (won't auto-run). 2nd reject = parked (you can unpark to retry).",
             (event) => save(event, { action: "none", body: { ownerSaid: said.trim() } }),
             () => setNone(false),
           )

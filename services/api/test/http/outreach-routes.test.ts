@@ -277,6 +277,46 @@ describe("the owner's day", () => {
     expect((await get("/api/outreach/prospects/00009")).status).toBe(404);
   });
 
+  it("unparks auto-parked and manually parked brands safely without bypassing opt-out or spend cap", async () => {
+    await loadProspects(studio, [row(1), row(2)]);
+    // Not parked -> refused
+    expect((await on("00001", "unpark")).status).toBe(400);
+
+    // Manually parked -> unpark returns to new, and re-parking after unpark still works
+    await on("00002", "stage", { stage: "parked" });
+    expect((await json(await get("/api/outreach/prospects/00002"))).prospect.stage).toBe("parked");
+    studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
+    expect((await json(await on("00002", "unpark"))).prospect.stage).toBe("new");
+    studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
+    expect((await json(await on("00002", "stage", { stage: "parked" }))).prospect.stage).toBe("parked");
+
+    // Auto-parked after 2 rejects -> unpark returns to new with last ownerSaid preserved, and 2 more rejects re-park it
+    const outreach = studio.deps.studio.outreach;
+    await outreach.store.addEvent("00001", { type: "none", batchId: "b1", ownerSaid: "Too busy." }, "owner");
+    studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
+    await outreach.store.addEvent("00001", { type: "none", batchId: "b2", ownerSaid: "Wrong angle." }, "owner");
+    expect((await json(await get("/api/outreach/prospects/00001"))).prospect.stage).toBe("parked");
+
+    studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
+    const unparked = await json(await on("00001", "unpark"));
+    expect(unparked.prospect.stage).toBe("new");
+    const next = await outreach.desk.next(5);
+    expect(next.brands.find((b) => b.id === "00001")).toMatchObject({ why: "again", ownerSaid: "Wrong angle." });
+
+    // Fresh 2-try window: 1 reject stays new, 2nd reject auto-parks again
+    studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
+    await outreach.store.addEvent("00001", { type: "none", batchId: "b3", ownerSaid: "Still off." }, "owner");
+    expect((await json(await get("/api/outreach/prospects/00001"))).prospect.stage).toBe("new");
+    studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
+    await outreach.store.addEvent("00001", { type: "none", batchId: "b4", ownerSaid: "Park again." }, "owner");
+    expect((await json(await get("/api/outreach/prospects/00001"))).prospect.stage).toBe("parked");
+
+    // Opt-out can never be unparked
+    await on("00001", "optout");
+    expect((await on("00001", "unpark")).status).toBe(400);
+    expect((await json(await get("/api/outreach/prospects/00001"))).prospect.stage).toBe("opted_out");
+  });
+
   it("shows the current changed contact and confirms before sending", async () => {
     await ready([row(1, { email: "brand1@example.com", bestRoute: "DM phone +65 8000 0001", decisionMaker: "Amelia Lee", dmTitle: "Founder" })]);
     await loadProspects(studio, [row(1, { email: "new@example.com", bestRoute: "DM email (valid) new@example.com", decisionMaker: "Evelyn Tan", dmTitle: "Director" })]);

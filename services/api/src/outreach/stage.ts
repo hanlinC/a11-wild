@@ -224,8 +224,9 @@ export function optedOut(file: ProspectFile, optOuts: ReadonlySet<string>): bool
  */
 export function stageOf(file: ProspectFile, optOuts: ReadonlySet<string>, linkedSend?: OutreachSend): OutreachStage {
   if (optedOut(file, optOuts)) return "opted_out";
+  const unpark = last(file.events, "unpark");
   const set = last(file.events, "stage");
-  if (set && set.stage !== "auto") return set.stage;
+  if (set && set.stage !== "auto" && !(set.stage === "parked" && unpark && unpark.at >= set.at)) return set.stage;
   if (file.events.some((event) => event.type === "reply")) return "replied";
   if (file.sends.some((send) => send.step === 0) || linkedSend) return "contacted";
   const ad = newestAd(file);
@@ -239,7 +240,8 @@ export function stageOf(file: ProspectFile, optOuts: ReadonlySet<string>, linked
   if (ad && !verdict) return "ad_waits";
   if (candidatesWait(file)) return "pick_waits";
   if (verdict?.type === "ad_yes") return "ready";
-  if (refusals(file).length >= AD_TRIES) return "parked";
+  const tries = unpark ? refusals(file).filter((no) => no.at > unpark.at) : refusals(file);
+  if (tries.length >= AD_TRIES) return "parked";
   return "new";
 }
 
@@ -261,9 +263,10 @@ export function wantsAd(file: ProspectFile, optOuts: ReadonlySet<string>, linked
     .at(-1);
   if (more && (stage === "replied" || stage === "in_talks")) {
     // One more ad for each "more", and a second try when the owner said no to it.
+    const unpark = last(file.events, "unpark");
     const since = file.ads.filter((ad) => ad.at > more.at);
     const refused = since.filter((ad) => verdictOf(file, ad)?.type === "ad_no");
-    const tries = refusals(file).filter((no) => no.at > more.at);
+    const tries = refusals(file).filter((no) => no.at > more.at && (!unpark || no.at > unpark.at));
     if (since.length - refused.length > 0 || tries.length >= AD_TRIES) return undefined;
     const no = tries.at(-1);
     return { why: "more", ...(no ? { ownerSaid: no.ownerSaid } : {}) };
