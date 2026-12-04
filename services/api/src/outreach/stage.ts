@@ -266,9 +266,10 @@ export function wantsAd(file: ProspectFile, optOuts: ReadonlySet<string>, linked
     const unpark = last(file.events, "unpark");
     const since = file.ads.filter((ad) => ad.at > more.at);
     const refused = since.filter((ad) => verdictOf(file, ad)?.type === "ad_no");
-    const tries = refusals(file).filter((no) => no.at > more.at && (!unpark || no.at > unpark.at));
+    const afterMore = refusals(file).filter((entry) => entry.at > more.at);
+    const tries = unpark ? afterMore.filter((entry) => entry.at > unpark.at) : afterMore;
     if (since.length - refused.length > 0 || tries.length >= AD_TRIES) return undefined;
-    const no = tries.at(-1);
+    const no = afterMore.at(-1);
     return { why: "more", ...(no ? { ownerSaid: no.ownerSaid } : {}) };
   }
   if (stage !== "new") return undefined;

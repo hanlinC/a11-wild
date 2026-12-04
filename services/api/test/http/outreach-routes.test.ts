@@ -283,7 +283,7 @@ describe("the owner's day", () => {
     expect((await on("00001", "unpark")).status).toBe(400);
 
     // Manually parked with an unfinished pre-unpark batch -> unpark clears openBatchId so retries start fresh
-    const oldBatch = await studio.deps.studio.batches.create({ brandId: "b2", productId: "p2", kind: "v2", format: "4:5", createdBy: "sub-owner", purpose: "outreach", prospectId: "00002" });
+    const oldBatch = await studio.deps.studio.batches.create({ brandId: "b2", productId: "p2", kind: "v2", format: "static_4x5", createdBy: "sub-owner", purpose: "outreach", prospectId: "00002" });
     await on("00002", "stage", { stage: "parked" });
     expect((await json(await get("/api/outreach/prospects/00002"))).prospect.stage).toBe("parked");
     studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
@@ -319,6 +319,20 @@ describe("the owner's day", () => {
     await on("00001", "optout");
     expect((await on("00001", "unpark")).status).toBe(400);
     expect((await json(await get("/api/outreach/prospects/00001"))).prospect.stage).toBe("opted_out");
+
+    // Follow-up ("more") declines -> park -> unpark keeps the saved follow-up ownerSaid
+    await ready([row(3)]);
+    await on("00003", "sent", { step: 0, title: 0 });
+    studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
+    await on("00003", "reply", { reply: "more", text: "Show another." });
+    studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
+    await outreach.store.addEvent("00003", { type: "none", batchId: "b5", ownerSaid: "Needs warmer lighting." }, "owner");
+    studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
+    await on("00003", "stage", { stage: "parked" });
+    studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
+    expect((await json(await on("00003", "unpark"))).prospect.stage).toBe("replied");
+    const followUpNext = await outreach.desk.next(5);
+    expect(followUpNext.brands.find((b) => b.id === "00003")).toMatchObject({ why: "more", ownerSaid: "Needs warmer lighting." });
   });
 
   it("shows the current changed contact and confirms before sending", async () => {
