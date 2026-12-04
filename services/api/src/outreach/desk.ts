@@ -54,8 +54,8 @@ function briefOf(file: ProspectFile): ProspectBrief {
   return { id, n, brand, sector, liveAds, tier, ...(newestAd ? { newestAd } : {}), ...(instagram ? { instagram } : {}) };
 }
 
-export const inCampaign = (file: ProspectFile, openBatchId?: string): boolean =>
-  !file.profile.test && (CAMPAIGN.tiers.includes(file.profile.tier) || file.ads.length > 0 || file.events.some((event) => event.type === "candidates") || openBatchId !== undefined);
+export const inCampaign = (file: ProspectFile, hasBatch = false): boolean =>
+  !file.profile.test && (CAMPAIGN.tiers.includes(file.profile.tier) || file.ads.length > 0 || file.events.some((event) => event.type === "candidates") || hasBatch);
 
 function openBatchIdByProspect(files: ProspectFile[], all: Batch[]): Map<string, string> {
   const refused = new Set(files.flatMap((file) => file.events.flatMap((event) => (event.type === "none" ? [event.batchId] : []))));
@@ -91,19 +91,19 @@ export class OutreachDesk {
   private async read() {
     const { store, batches } = this.deps;
     const [files, optOuts, all] = await Promise.all([store.all(), store.optOuts(), batches.list()]);
-    const newest = new Map<string, Batch>();
+    const hadBatch = new Set<string>();
     for (const batch of all) {
       if (batch.purpose !== "outreach" || !batch.prospectId) continue;
-      if (!newest.has(batch.prospectId)) newest.set(batch.prospectId, batch);
+      hadBatch.add(batch.prospectId);
     }
     const open = openBatchIdByProspect(files, all);
-    const started = files.filter((file) => inCampaign(file, open.get(file.profile.id)) && (file.ads.length > 0 || file.events.some((event) => event.type === "candidates"))).length;
-    return { files, optOuts, open, started, shared: sameContact(files) };
+    const started = files.filter((file) => inCampaign(file, hadBatch.has(file.profile.id)) && (file.ads.length > 0 || file.events.some((event) => event.type === "candidates"))).length;
+    return { files, optOuts, open, hadBatch, started, shared: sameContact(files) };
   }
 
   /** What the owner is owed first (the final of his pick, or other words), then the brands that need an ad now: a "more" reply first, then the list's order. */
   async next(limit: number): Promise<{ owed: OwedBrand[]; brands: NextBrand[]; brandsWithAnAd: number; brandsLimit: number }> {
-    const { files, optOuts, open, started, shared } = await this.read();
+    const { files, optOuts, open, hadBatch, started, shared } = await this.read();
     const linked = linkedFirstSends(files);
     const owed: OwedBrand[] = [];
     for (const file of files) {
@@ -125,7 +125,7 @@ export class OutreachDesk {
         more.push({ at: asked?.at ?? "", brand });
         continue;
       }
-      if (!inCampaign(file, openBatchId)) continue;
+      if (!inCampaign(file, hadBatch.has(file.profile.id))) continue;
       // One person gets the first message once: a brand that shares its contact with an earlier one waits for the owner's choice.
       if (shared.has(file.profile.id) && !chosen(file)) continue;
       if (want.why === "first") {
@@ -150,13 +150,13 @@ export class OutreachDesk {
 
   /** Refuses an outreach batch for a brand that needs no ad now. */
   async checkNew(prospectId: string): Promise<void> {
-    const { files, file, optOuts, started } = await this.file(prospectId);
+    const { files, file, optOuts, hadBatch, started } = await this.file(prospectId);
     if (file.profile.test) throw new Refusal("That is a test prospect. No ad is made for it.");
     const linkedSend = linkedFirstSends(files).get(file.profile.id);
     const want = wantsAd(file, optOuts, linkedSend);
     if (!want) throw new Refusal(adWaits(file) ? "An ad of this brand waits for the owner's yes or no. Make no other until he has answered." : candidatesWait(file) ? "The drafts of this brand wait for the owner's pick. Make no other until he has chosen." : owedNow(file, optOuts) ? "The owner has chosen for this brand. outreach_next names what he is owed: do that first." : `This brand is at "${stageOf(file, optOuts, linkedSend)}": it needs no ad now. outreach_next gives the brands that do.`);
     if (want.why === "more") return;
-    if (!inCampaign(file)) throw new Refusal(`The campaign is for the tiers ${CAMPAIGN.tiers.join(" and ")} live ads. This brand is in "${file.profile.tier}".`);
+    if (!inCampaign(file, hadBatch.has(file.profile.id))) throw new Refusal(`The campaign is for the tiers ${CAMPAIGN.tiers.join(" and ")} live ads. This brand is in "${file.profile.tier}".`);
     if (want.why === "first" && started >= CAMPAIGN.brands) throw new Refusal(`The campaign's ${CAMPAIGN.brands} brands have their ad. A new brand needs the owner's say.`);
   }
 
@@ -304,7 +304,7 @@ export class OutreachDesk {
 
   /** The campaign in numbers. It names no brand and holds no contact. */
   async state() {
-    const { files, optOuts, started, open } = await this.read();
+    const { files, optOuts, started, hadBatch } = await this.read();
     const linked = linkedFirstSends(files);
     const count = (of: ProspectFile[]) => {
       const stages = Object.fromEntries(OUTREACH_STAGES.map((stage) => [stage, 0])) as Record<OutreachStage, number>;
@@ -312,11 +312,11 @@ export class OutreachDesk {
       return stages;
     };
     const real = files.filter((file) => !file.profile.test);
-    const campaign = real.filter((file) => inCampaign(file, open.get(file.profile.id)));
+    const campaign = real.filter((file) => inCampaign(file, hadBatch.has(file.profile.id)));
     const wants = { first: 0, again: 0, more: 0 };
     for (const file of real) {
       const want = wantsAd(file, optOuts, linked.get(file.profile.id));
-      if (want && (want.why === "more" || inCampaign(file, open.get(file.profile.id)))) wants[want.why] += 1;
+      if (want && (want.why === "more" || inCampaign(file, hadBatch.has(file.profile.id)))) wants[want.why] += 1;
     }
     const spend = (await this.deps.ledger.summary()).campaign;
     return {

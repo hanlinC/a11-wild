@@ -282,14 +282,17 @@ describe("the owner's day", () => {
     // Not parked -> refused
     expect((await on("00001", "unpark")).status).toBe(400);
 
-    // Manually parked with an unfinished pre-unpark batch -> unpark clears openBatchId so retries start fresh
+    // Manually parked with an unfinished pre-unpark batch (even if tier later drops below 5) -> unpark clears openBatchId but keeps campaign eligibility
     const oldBatch = await studio.deps.studio.batches.create({ brandId: "b2", productId: "p2", kind: "v2", format: "static_4x5", createdBy: "sub-owner", purpose: "outreach", prospectId: "00002" });
+    await loadProspects(studio, [row(1), row(2, { liveAds: 2, tier: "1-4" })]);
     await on("00002", "stage", { stage: "parked" });
     expect((await json(await get("/api/outreach/prospects/00002"))).prospect.stage).toBe("parked");
     studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
     expect((await json(await on("00002", "unpark"))).prospect.stage).toBe("new");
     const afterUnpark = await studio.deps.studio.outreach.desk.next(5);
+    expect(afterUnpark.brands.find((b) => b.id === "00002")).toMatchObject({ id: "00002", why: "first" });
     expect(afterUnpark.brands.find((b) => b.id === "00002")?.openBatchId).toBeUndefined();
+    await expect(studio.deps.studio.outreach.desk.checkNew("00002")).resolves.toBeUndefined();
     expect(oldBatch.state).not.toBe("done");
     studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
     expect((await json(await on("00002", "stage", { stage: "parked" }))).prospect.stage).toBe("parked");
