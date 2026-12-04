@@ -123,6 +123,22 @@ export function Connections() {
     </li>
   );
 
+  const connectSection = (
+    <Section title="Connect an agent">
+      <Card>
+        <p className="text-body text-muted-foreground">
+          Add this address as a remote MCP server in your agent. It is the only connection the agent needs. The agent signs you in, then waits here until the owner approves it.
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <code className="min-w-0 flex-1 truncate rounded-lg bg-(--tint) px-3 py-2 font-mono text-caption">{mcpAddress}</code>
+          <Button variant="secondary" size="compact" onClick={copyAddress}>
+            {copied ? "Copied" : "Copy address"}
+          </Button>
+        </div>
+      </Card>
+    </Section>
+  );
+
   return (
     <>
       <PageHeader
@@ -142,7 +158,10 @@ export function Connections() {
       ) : null}
 
       {clients === undefined ? (
-        <Loading error={loadError} onRetry={() => void reload()} />
+        <>
+          <Loading error={loadError} onRetry={() => void reload()} />
+          {loadError ? connectSection : null}
+        </>
       ) : (
         <>
           <Step who={pending.length > 0 && isOwner ? "you" : "nobody"}>
@@ -156,19 +175,7 @@ export function Connections() {
             </Section>
           ) : null}
 
-          <Section title="Connect an agent">
-            <Card>
-              <p className="text-body text-muted-foreground">
-                Add this address as a remote MCP server in your agent. It is the only connection the agent needs. The agent signs you in, then waits here until the owner approves it.
-              </p>
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <code className="min-w-0 flex-1 truncate rounded-lg bg-(--tint) px-3 py-2 font-mono text-caption">{mcpAddress}</code>
-                <Button variant="secondary" size="compact" onClick={copyAddress}>
-                  {copied ? "Copied" : "Copy address"}
-                </Button>
-              </div>
-            </Card>
-          </Section>
+          {connectSection}
 
           <Section title="Approved" count={approved.length}>
             {approved.length === 0 ? <Empty>No program is connected yet. Connect one with the address above; it then waits for the owner's approval.</Empty> : <ul className="grid gap-3">{approved.map(row)}</ul>}
