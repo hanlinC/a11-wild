@@ -144,7 +144,7 @@ export function Shell() {
           <Link to="/" onMouseEnter={() => prefetchRoute("/")} className="t-interactive shrink-0 rounded-sm text-title font-semibold tracking-tight hover:opacity-80">
             a11 <span className="text-muted-foreground">wild</span>
           </Link>
-          <nav aria-label="Sections" className="flex min-w-0 flex-1 items-center gap-1">
+          <nav aria-label="Sections" className="flex min-w-0 flex-1 items-center gap-2">
             {wide
               ? MAIN.filter(mine).map((item) => (
                   <NavLink
@@ -153,10 +153,10 @@ export function Shell() {
                     end={item.to === "/"}
                     onMouseEnter={() => prefetchRoute(item.to)}
                     onFocus={() => prefetchRoute(item.to)}
-                    className={({ isActive }) => cn(LINK, "flex shrink-0 items-center gap-1.5", isActive ? ON : OFF)}
+                    className={({ isActive }) => cn(LINK, "relative flex shrink-0 items-center", isActive ? ON : OFF)}
                   >
                     {item.label}
-                    <Waiting count={countOf(item)} />
+                    <Waiting count={countOf(item)} className="pointer-events-none absolute -top-1 -right-1.5 h-4 min-w-4 px-1 text-[10px] leading-none" />
                   </NavLink>
                 ))
               : null}
@@ -234,7 +234,7 @@ export function Shell() {
           </div>
         </div>
       ) : null}
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-5 py-10 outline-none">
+      <main id="main-content" tabIndex={-1} className="mx-auto min-h-[calc(100dvh-3.5rem)] w-full max-w-5xl flex-1 px-5 py-10 outline-none">
         <AttentionProvider value={attention}>
           <ErrorBoundary resetKey={pathname}>
             <Outlet />

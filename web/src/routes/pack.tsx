@@ -79,7 +79,7 @@ export function Pack() {
 
 export function PackLead({ pack }: { pack: PackView }) {
   return (
-    <p className="mt-1 text-caption text-muted-foreground">
+    <p className="mt-1 text-caption tabular-nums text-muted-foreground">
       {pack.ads.length} {pack.ads.length === 1 ? "ad" : "ads"}. Version {pack.version}, {when(pack.at)}.
     </p>
   );
@@ -120,7 +120,7 @@ export function PackBody({ pack, door, lead = true }: { pack: PackView; door: st
       {lead && !example ? (
         <div className="my-4 rounded-xl border border-border bg-card px-4 py-3.5 text-caption">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-medium text-foreground">
+            <p className="font-medium tabular-nums text-foreground">
               {pack.ads.length} {pack.ads.length === 1 ? "ad ready" : "ads ready"}
               {openRequestCount > 0 ? ` · ${openRequestCount} ${openRequestCount === 1 ? "change request" : "change requests"} open` : ""}
             </p>

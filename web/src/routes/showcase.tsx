@@ -188,10 +188,14 @@ export function Showcase() {
 
           <div className="flex items-center gap-2">
             {page ? (
-              <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-micro tabular-nums text-zinc-400">
+              <span className="inline-flex min-w-[5.75rem] justify-center rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-micro tabular-nums text-zinc-400">
                 {items.length} selected
               </span>
-            ) : null}
+            ) : (
+              <span aria-hidden className="invisible inline-flex min-w-[5.75rem] justify-center rounded-full border border-transparent px-2.5 py-1 text-micro tabular-nums">
+                00 selected
+              </span>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -215,13 +219,33 @@ export function Showcase() {
 
       <main className="relative mx-auto max-w-6xl px-4 pt-8 pb-24 sm:px-6 sm:pt-14">
         {page === undefined ? (
-          <div className="py-24 text-center">
-            {error ? (
+          error ? (
+            <div className="py-24 text-center">
               <p className="text-body text-red-400">{error}</p>
-            ) : (
-              <p className="text-caption tracking-wide text-zinc-500">Loading showcase…</p>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div aria-busy="true">
+              <span className="sr-only">Loading showcase…</span>
+              <section className="grid items-center gap-10 lg:grid-cols-[1fr_minmax(0,400px)] lg:gap-14">
+                <div className="max-w-xl">
+                  <div className="h-3.5 w-44 rounded bg-white/[0.07]" />
+                  <div className="mt-4 h-12 w-full max-w-md rounded-lg bg-white/[0.07] sm:h-14" />
+                  <div className="mt-4 h-5 w-5/6 max-w-lg rounded bg-white/[0.05]" />
+                  <div className="mt-8 grid max-w-md grid-cols-3 gap-6 border-t border-white/[0.08] pt-6">
+                    <div className="h-12 rounded bg-white/[0.05]" />
+                    <div className="h-12 rounded bg-white/[0.05]" />
+                    <div className="h-12 rounded bg-white/[0.05]" />
+                  </div>
+                </div>
+                <div className="mx-auto aspect-[4/5] w-full max-w-[400px] rounded-2xl bg-white/[0.04] ring-1 ring-white/[0.08] lg:mx-0" />
+              </section>
+              <div className="mt-16 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="aspect-[4/5] rounded-xl bg-white/[0.04] ring-1 ring-white/[0.06]" />
+                ))}
+              </div>
+            </div>
+          )
         ) : (
           <>
             {/* Hero + 4:5 Showreel */}
@@ -434,13 +458,13 @@ export function Showcase() {
                           <img
                             src={item.thumbUrl ?? item.viewUrl}
                             alt={`${item.brand} — ${item.title}`}
-                            width={item.width}
-                            height={item.height}
-                            style={item.width && item.height ? { aspectRatio: `${item.width} / ${item.height}` } : undefined}
+                            width={item.width ?? 4}
+                            height={item.height ?? 5}
+                            style={{ aspectRatio: item.width && item.height ? `${item.width} / ${item.height}` : "4 / 5" }}
                             loading={idx < 8 ? "eager" : "lazy"}
                             fetchPriority={idx < 4 ? "high" : "auto"}
                             decoding="async"
-                            className="block h-auto w-full"
+                            className={item.width && item.height ? "block h-auto w-full object-cover" : "block h-auto w-full bg-zinc-950/60 object-contain"}
                           />
                           <div className="t-interactive pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent px-3 pt-10 pb-2.5 opacity-0 sm:group-hover:opacity-100">
                             <p className="truncate text-micro font-medium text-white">{item.brand}</p>
@@ -530,7 +554,7 @@ export function Showcase() {
                       alt={page.appendix.title ?? "Real cake slices reference sheet"}
                       loading="lazy"
                       decoding="async"
-                      className="block h-auto w-full"
+                      className="block aspect-[4/3] w-full object-contain"
                     />
                   </button>
                 </div>

@@ -21,10 +21,24 @@ export function Loading({ error, onRetry, signedOut }: { error: string | undefin
       </Banner>
     );
   }
+  return <PageSkeleton />;
+}
+
+/** Content-proportioned skeleton matching the studio's Step + Card layout so pages do not collapse while loading. */
+export function PageSkeleton() {
   return (
-    <p className="text-body text-muted-foreground" aria-busy="true">
-      <span className="t-shimmer">Loading</span>
-    </p>
+    <div aria-busy="true" className="space-y-4">
+      <span className="sr-only">Loading</span>
+      <div className="h-20 rounded-xl border border-border bg-card/60 p-5">
+        <div className="h-3 w-24 rounded bg-(--tint)" />
+        <div className="mt-2.5 h-3.5 w-3/4 max-w-md rounded bg-(--tint)" />
+      </div>
+      <div className="grid gap-3 pt-4">
+        <div className="h-4 w-32 rounded bg-(--tint)" />
+        <div className="h-24 rounded-xl border border-border bg-card/60" />
+        <div className="h-24 rounded-xl border border-border bg-card/60" />
+      </div>
+    </div>
   );
 }
 

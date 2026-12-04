@@ -2,6 +2,7 @@ import type { Me } from "@a11-wild/shared";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { PageSkeleton } from "@/components/loading";
 import { Shell } from "@/components/shell";
 import { Toaster } from "@/components/toast";
 import { ApiError, api } from "@/lib/api";
@@ -31,9 +32,13 @@ type Session = { state: "loading" } | { state: "signed-out"; failed: boolean } |
 
 const Blank = <div className="min-h-dvh" aria-busy="true" />;
 const RoutePending = (
-  <p className="text-body text-muted-foreground" aria-busy="true">
-    Loading
-  </p>
+  <div aria-busy="true">
+    <div className="mb-8 max-w-2xl">
+      <div className="h-8 w-44 rounded-md bg-(--tint)" />
+      <div className="mt-2.5 h-4 w-80 max-w-full rounded bg-(--tint)" />
+    </div>
+    <PageSkeleton />
+  </div>
 );
 
 /** A client's pack opens with no sign-in: its link is the key. Everything else is the dashboard. */
