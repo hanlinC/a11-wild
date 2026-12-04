@@ -1289,7 +1289,9 @@ export type OutreachEventBody =
   | { type: "channel"; channel: OutreachChannel }
   | { type: "route"; choice: "confirmed" }
   /** The owner chose to send to a prospect that shares its contact with an earlier one. */
-  | { type: "chosen" };
+  | { type: "chosen" }
+  /** The owner unparks a parked brand, clearing manual park and resetting its retry window from this moment. */
+  | { type: "unpark" };
 
 export type OutreachEvent = OutreachEventBody & { id: string; at: string; by: "owner" | "agent" };
 

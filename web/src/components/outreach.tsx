@@ -193,6 +193,8 @@ function describeProspectWrite(change: ProspectWrite): string {
       return "Brand cleared to contact";
     case "route":
       return "Route checked";
+    case "unpark":
+      return "Brand unparked for retry";
   }
 }
 

@@ -414,6 +414,14 @@ export class OutreachSequence {
     return this.store.addEvent(id, { type: "chosen" }, "owner");
   }
 
+  /** The owner unparks a parked brand (auto-parked after 2 rejects or manually parked) to give it a fresh retry window. */
+  async unpark(id: string): Promise<OutreachEvent> {
+    const { file, files, optOuts } = await this.file(id);
+    const linkedSend = linkedFirstSends(files).get(file.profile.id);
+    if (stageOf(file, optOuts, linkedSend) !== "parked") throw new Refusal("This brand is not parked.");
+    return this.store.addEvent(id, { type: "unpark" }, "owner");
+  }
+
   async setKind(id: string, kind: "product" | "service", by: OutreachEvent["by"]): Promise<OutreachEvent> {
     await this.store.get(id);
     return this.store.addEvent(id, { type: "kind", kind }, by);

@@ -1,5 +1,5 @@
 import { OWN_PICTURE_MAX_BYTES, OWN_PICTURE_TYPES, type OutreachEvent, type OwnPictureType, type ProspectPage } from "@a11-wild/shared";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Candidates } from "@/components/candidates";
 import { FIELD } from "@/components/canon-card";
@@ -76,7 +76,7 @@ function Body({ page, done }: { page: ProspectPage; done: (page: ProspectPage) =
 
   return (
     <>
-      <Next page={page} />
+      <Next page={page} onUnpark={() => write({ action: "unpark" })} unparkBusy={busy === "unpark"} unparkError={failure("unpark")} />
       <Card className="grid gap-2">
         <BrandLine prospect={prospect} />
         <p className="text-caption text-muted-foreground">
@@ -330,7 +330,7 @@ function Body({ page, done }: { page: ProspectPage; done: (page: ProspectPage) =
  * The one step that is next for this brand, and who takes it. The first case that holds is the step:
  * an answer he owes comes before a pick, a pick before a yes, a yes before a message.
  */
-function Next({ page }: { page: ProspectPage }) {
+function Next({ page, onUnpark, unparkBusy, unparkError }: { page: ProspectPage; onUnpark: () => void; unparkBusy: boolean; unparkError: ReactNode }) {
   const { prospect, ads, candidates } = page;
   const drafts = candidates?.drafts.length ?? 0;
   const stage = prospect.stage;
@@ -338,7 +338,7 @@ function Next({ page }: { page: ProspectPage }) {
   const first = page.sends.length === 0;
   if (stage === "opted_out") return <Step who="nobody">This contact opted out. No message goes to it, and none is recorded.</Step>;
   if (page.owed) return <Step who="you">Answer the reply yourself, then mark it as answered.</Step>;
-  if (stage === "lost" || stage === "parked") return <SetAside page={page} />;
+  if (stage === "lost" || stage === "parked") return <SetAside page={page} onUnpark={onUnpark} unparkBusy={unparkBusy} unparkError={unparkError} />;
   if (candidates?.choosing === "agent") return <Step who="agent">The agent sets the other words you asked for. The drafts come back for your pick after that.</Step>;
   if (candidates?.waits && candidates.choosing === "open") {
     return (
@@ -408,19 +408,45 @@ function Next({ page }: { page: ProspectPage }) {
   if (stage === "new") {
     return <Step who="nobody">{drafts > 0 ? "Nothing is asked yet. The drafts made so far are below, and you can pick one now." : "No ad yet. The agent makes drafts and you pick the one to send here, or you upload your own picture."}</Step>;
   }
-  return <SetAside page={page} />;
+  return <SetAside page={page} onUnpark={onUnpark} unparkBusy={unparkBusy} unparkError={unparkError} />;
 }
 
 /** A brand at a stage that somebody set, or that the studio set after his second no: who set it, why, and how it comes back. */
-function SetAside({ page }: { page: ProspectPage }) {
+function SetAside({ page, onUnpark, unparkBusy, unparkError }: { page: ProspectPage; onUnpark: () => void; unparkBusy: boolean; unparkError: ReactNode }) {
   // The events are newest first.
   const set = page.events.find((event) => event.type === "stage");
+  const unpark = page.events.find((event) => event.type === "unpark");
+  const activeSet = set?.type === "stage" && set.stage !== "auto" && !(set.stage === "parked" && unpark && unpark.at >= set.at) ? set : undefined;
+  const parked = page.prospect.stage === "parked";
+  const action = parked ? (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <Button type="button" variant="secondary" size="compact" className={TAP} loading={unparkBusy} onClick={onUnpark}>
+        Unpark & retry
+      </Button>
+      {unparkError}
+    </div>
+  ) : null;
   const back = "Nothing happens with it until you set it back to its own stage below.";
-  if (set?.type !== "stage" || set.stage === "auto") return <Step who="nobody">Parked: you said no to its ads, and the studio makes no third try. {back}</Step>;
-  if (set.by === "agent") return <Step who="nobody">The agent parked this brand{set.reason ? `: ${set.reason.replace(/[.\s]+$/, "")}` : ""}. {back}</Step>;
+  if (!activeSet) {
+    return (
+      <Step who="nobody">
+        Parked after 2 rejects — no 3rd AI try until you unpark it.
+        {action}
+      </Step>
+    );
+  }
+  if (activeSet.by === "agent") {
+    return (
+      <Step who="nobody">
+        The agent parked this brand{activeSet.reason ? `: ${activeSet.reason.replace(/[.\s]+$/, "")}` : ""}. {parked ? "Unpark to give it another try." : back}
+        {action}
+      </Step>
+    );
+  }
   return (
     <Step who="nobody">
-      You set this brand to "{STAGES[page.prospect.stage].label}". {back}
+      You set this brand to "{STAGES[page.prospect.stage].label}". {parked ? "Unpark to put it back in the queue." : back}
+      {action}
     </Step>
   );
 }
@@ -581,6 +607,7 @@ const SAID: { [K in OutreachEvent["type"]]: (event: Extract<OutreachEvent, { typ
   channel: (event) => `Channel set to ${CHANNELS[event.channel]}.`,
   route: () => "Confirmed the current contact.",
   chosen: () => "You chose to send to this brand too.",
+  unpark: () => "You unparked this brand for another retry.",
 };
 
 function Timeline({ page }: { page: ProspectPage }) {
