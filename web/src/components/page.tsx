@@ -16,10 +16,10 @@ export function PageHeader({ title, lead }: { title: string; lead: string }) {
 export function Section({ title, count, mark, children }: { title: string; count?: number; mark?: ReactNode; children: ReactNode }) {
   return (
     <section className="mt-10 first:mt-0">
-      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="mb-3 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="flex items-baseline gap-2 text-subtitle font-medium">
           {title}
-          {count === undefined ? null : <span className="text-caption text-muted-foreground">{count}</span>}
+          {count === undefined ? null : <span className="text-caption tabular-nums text-muted-foreground">{count}</span>}
         </h2>
         {mark}
       </div>

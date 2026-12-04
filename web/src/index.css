@@ -4,9 +4,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Metric-matched fallback for Plus Jakarta Sans to prevent layout shifts during font swap on slow connections. */
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Helvetica Neue"), local("DejaVu Sans");
+  ascent-override: 98.1%;
+  descent-override: 27.9%;
+  line-gap-override: 0%;
+  size-adjust: 101.2%;
+}
+
 /* Base tokens (shadcn neutral). Fluid Functionalism components read these. */
 @theme inline {
-  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);

@@ -28,10 +28,10 @@ const SURE: Record<LearningRecord["confidence"], string> = { low: "Not sure yet"
 export function Taste() {
   const isOwner = useMe().role === "owner";
   const { value: taste, error, signedOut, reload } = useQuery("taste", api.taste);
-  const { value: calibration } = useQuery("calibration", api.calibration);
+  const { value: calibration, error: calibrationError } = useQuery("calibration", api.calibration);
   const { refresh: refreshAttention } = useAttention();
 
-  if (taste === undefined) {
+  if (taste === undefined || (calibration === undefined && !calibrationError)) {
     return (
       <>
         <Header />

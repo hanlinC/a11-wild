@@ -56,7 +56,7 @@ function CapBar({ used, cap, label }: { used: number; cap: number; label: string
         <div className={high ? "h-full bg-amber-600 dark:bg-amber-400" : "h-full bg-foreground"} style={{ width: `${pct}%` }} />
       </div>
       {high ? (
-        <p className="mt-1.5 text-caption font-medium text-amber-700 dark:text-amber-300">
+        <p className="mt-1.5 text-caption font-medium tabular-nums text-amber-700 dark:text-amber-300">
           Warning: {Math.round(pct)}% of cap used ({usd(used)} of {usd(cap)}).
         </p>
       ) : null}
@@ -212,7 +212,7 @@ function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <span className="block text-caption text-muted-foreground">{label}</span>
-      <span className="mt-1 block text-display font-semibold tracking-tight">{value}</span>
+      <span className="mt-1 block text-display font-semibold tracking-tight tabular-nums">{value}</span>
     </div>
   );
 }

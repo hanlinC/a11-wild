@@ -71,13 +71,15 @@ export function Prospects() {
             count={page.rows.length}
             mark={
               <span className="flex flex-wrap items-center gap-3 text-caption text-muted-foreground">
-                {refreshing ? <span aria-live="polite">Updating…</span> : null}
                 {first ? <span>Replies and the brands that wait for you are listed first</span> : null}
                 {hasFilter ? (
                   <Button type="button" variant="tertiary" size="compact" onClick={clearFilters}>
                     Clear filters
                   </Button>
                 ) : null}
+                <span aria-live="polite" className="min-w-16">
+                  {refreshing ? "Updating…" : null}
+                </span>
               </span>
             }
           >
@@ -94,40 +96,42 @@ export function Prospects() {
                 Tired ads (30+ days)
               </label>
             </div>
-            {page.rows.length === 0 ? (
-              <Empty>{page.numbers.prospects === 0 ? "The list is not loaded yet." : "No brand fits the search and the filters."}</Empty>
-            ) : (
-              <ul className="grid gap-2">
-                {rows.slice(0, shown).map((row) => (
-                  <li key={row.id}>
-                    <Card className="grid gap-1 px-4 py-3">
-                      <BrandLine prospect={row} />
-                      {row.next || row.sameContactAs ? (
-                        <p className="text-caption text-muted-foreground">
-                          {row.next ? `${STEPS[row.next.step]} is due ${dayName(row.next.due)}.` : null}
-                          {row.sameContactAs ? ` Same contact as ${row.sameContactAs}.` : null}
-                        </p>
-                      ) : null}
-                      {row.flags.duplicate || row.flags.blocked || row.flags.check || (row.staleDays !== undefined && row.staleDays >= 30) ? (
-                        <div className="flex flex-wrap gap-1.5">
-                          {row.flags.duplicate ? <span className="rounded-full border border-border px-2 py-0.5 text-caption">Possible duplicate</span> : null}
-                          {row.flags.blocked ? <span className="rounded-full border border-border px-2 py-0.5 text-caption">Do not send</span> : null}
-                          {row.flags.check ? <span className="rounded-full border border-border px-2 py-0.5 text-caption">Check how to reach it</span> : null}
-                          {row.staleDays !== undefined && row.staleDays >= 30 ? <span className="rounded-full border border-border px-2 py-0.5 text-caption">Tired ads</span> : null}
-                        </div>
-                      ) : null}
-                    </Card>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {rows.length > shown ? (
-              <div className="mt-3">
-                <Button type="button" variant="secondary" className={TAP} onClick={() => setShown((before) => before + PAGE)}>
-                  Show {Math.min(PAGE, rows.length - shown)} more of {rows.length - shown}
-                </Button>
-              </div>
-            ) : null}
+            <div className="min-h-[28rem]">
+              {page.rows.length === 0 ? (
+                <Empty>{page.numbers.prospects === 0 ? "The list is not loaded yet." : "No brand fits the search and the filters."}</Empty>
+              ) : (
+                <ul className="grid gap-2">
+                  {rows.slice(0, shown).map((row) => (
+                    <li key={row.id}>
+                      <Card className="grid gap-1 px-4 py-3">
+                        <BrandLine prospect={row} />
+                        {row.next || row.sameContactAs ? (
+                          <p className="text-caption text-muted-foreground">
+                            {row.next ? `${STEPS[row.next.step]} is due ${dayName(row.next.due)}.` : null}
+                            {row.sameContactAs ? ` Same contact as ${row.sameContactAs}.` : null}
+                          </p>
+                        ) : null}
+                        {row.flags.duplicate || row.flags.blocked || row.flags.check || (row.staleDays !== undefined && row.staleDays >= 30) ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {row.flags.duplicate ? <span className="rounded-full border border-border px-2 py-0.5 text-caption">Possible duplicate</span> : null}
+                            {row.flags.blocked ? <span className="rounded-full border border-border px-2 py-0.5 text-caption">Do not send</span> : null}
+                            {row.flags.check ? <span className="rounded-full border border-border px-2 py-0.5 text-caption">Check how to reach it</span> : null}
+                            {row.staleDays !== undefined && row.staleDays >= 30 ? <span className="rounded-full border border-border px-2 py-0.5 text-caption">Tired ads</span> : null}
+                          </div>
+                        ) : null}
+                      </Card>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {rows.length > shown ? (
+                <div className="mt-3">
+                  <Button type="button" variant="secondary" className={TAP} onClick={() => setShown((before) => before + PAGE)}>
+                    Show {Math.min(PAGE, rows.length - shown)} more of {rows.length - shown}
+                  </Button>
+                </div>
+              ) : null}
+            </div>
           </Section>
 
           <div className="mt-10">
