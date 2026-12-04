@@ -59,11 +59,22 @@ export const inCampaign = (file: ProspectFile, openBatchId?: string): boolean =>
 
 function openBatchIdByProspect(files: ProspectFile[], all: Batch[]): Map<string, string> {
   const refused = new Set(files.flatMap((file) => file.events.flatMap((event) => (event.type === "none" ? [event.batchId] : []))));
+  const unparkedAt = new Map<string, string>();
+  for (const file of files) {
+    for (const event of file.events) {
+      if (event.type !== "unpark") continue;
+      const prev = unparkedAt.get(file.profile.id);
+      if (prev === undefined || event.at > prev) unparkedAt.set(file.profile.id, event.at);
+    }
+  }
   const open = new Map<string, string>();
   for (const batch of all) {
     if (batch.purpose !== "outreach" || !batch.prospectId) continue;
-    // A batch whose drafts the owner refused whole is not resumed: the next try is a new batch.
-    if (batch.state !== "done" && !open.has(batch.prospectId) && !refused.has(batch.id)) open.set(batch.prospectId, batch.id);
+    const unparked = unparkedAt.get(batch.prospectId);
+    // A batch whose drafts the owner refused whole, or that predates an unpark, is not resumed: the next try is a new batch.
+    if (batch.state !== "done" && !open.has(batch.prospectId) && !refused.has(batch.id) && (!unparked || batch.createdAt > unparked)) {
+      open.set(batch.prospectId, batch.id);
+    }
   }
   return open;
 }

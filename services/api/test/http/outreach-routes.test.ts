@@ -282,11 +282,15 @@ describe("the owner's day", () => {
     // Not parked -> refused
     expect((await on("00001", "unpark")).status).toBe(400);
 
-    // Manually parked -> unpark returns to new, and re-parking after unpark still works
+    // Manually parked with an unfinished pre-unpark batch -> unpark clears openBatchId so retries start fresh
+    const oldBatch = await studio.deps.studio.batches.create({ brandId: "b2", productId: "p2", kind: "v2", format: "4:5", createdBy: "sub-owner", purpose: "outreach", prospectId: "00002" });
     await on("00002", "stage", { stage: "parked" });
     expect((await json(await get("/api/outreach/prospects/00002"))).prospect.stage).toBe("parked");
     studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
     expect((await json(await on("00002", "unpark"))).prospect.stage).toBe("new");
+    const afterUnpark = await studio.deps.studio.outreach.desk.next(5);
+    expect(afterUnpark.brands.find((b) => b.id === "00002")?.openBatchId).toBeUndefined();
+    expect(oldBatch.state).not.toBe("done");
     studio.clock.now = new Date(studio.clock.now.getTime() + 1000);
     expect((await json(await on("00002", "stage", { stage: "parked" }))).prospect.stage).toBe("parked");
 
