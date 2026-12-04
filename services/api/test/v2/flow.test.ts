@@ -567,4 +567,52 @@ describe("a v2 batch: the type", () => {
     const picked = await callTool(studio, "pick_save", { batchId, ideaId: ideas[0]!.id, imageId: drafts[ideas[0]!.id]![0], ownerSaid: "this one" });
     expect(picked.value.pick).toMatchObject({ shownId: again[0] });
   });
+
+  it("warns on weak copy/missing food photo, supports photo_finish on v2 drafts, and allows one redo on outreach v2 drafts", async () => {
+    await loadProspects(studio);
+    await v2Batch([PACK], { prospectId: "00001" });
+    await readTaste(studio, batchId);
+    await callTool(studio, "references_get", { batchId });
+
+    const warnedBurst = burst((n) =>
+      n === 3
+        ? {
+            visual: "A crisp bowl of granola beside the pouch on a pale counter.",
+            headline: "CRISPY. CRUNCHY. GONE.",
+            subline: "Unlock better mornings today!",
+            claims: [],
+          }
+        : {},
+    );
+    const saved = await callTool(studio, "ideas_save", { ...rules, batchId, ideas: warnedBurst });
+    expect(saved.ok ? "" : saved.error).toBe("");
+    expect(saved.value.warnings.some((w: string) => /fragment list/i.test(w))).toBe(true);
+    expect(saved.value.warnings.some((w: string) => /hype word/i.test(w))).toBe(true);
+    expect(saved.value.warnings.some((w: string) => /exclamation/i.test(w))).toBe(true);
+    expect(saved.value.warnings.some((w: string) => /no "food" close-up photo/i.test(w))).toBe(true);
+
+    await choose();
+    const ideas = (await callTool(studio, "batch_get", { batchId })).value.ideas as { id: string }[];
+    await approve(ideas);
+    await callTool(studio, "font_save", { brandId, family: "Archivo", weight: 800 });
+    const skelId = await skeleton(ideas[0]!.id);
+    const draft1 = await render(ideas[0]!.id, "draft", skelId);
+    await checked(draft1);
+    await callTool(studio, "checks_save", { ...rules, batchId, imageId: draft1, items: [{ code: "D2", note: "AI food slop in the bowl." }] });
+
+    // Outreach v2 allows one redo for a rejected draft before the batch moves to checked.
+    const redone = await callTool(studio, "render_submit", { ...rules, batchId, ideaId: ideas[0]!.id, kind: "draft", prompt: SCENE, fromId: skelId, redo: draft1 });
+    expect(redone.ok ? "" : redone.error).toBe("");
+    const draft1b = (await callTool(studio, "render_status", { batchId, renderId: redone.value.id })).value.image.id as string;
+    await checked(draft1b);
+    await callTool(studio, "checks_save", { ...rules, batchId, imageId: draft1b, items: [] });
+
+    // photo_finish works on v2 drafts, and type_set stamps onto the finished draft.
+    const fin = await callTool(studio, "photo_finish", { ...rules, batchId, imageId: draft1b, strength: 1, sharp: [], keep: [] });
+    expect(fin.ok ? "" : fin.error).toBe("");
+    const finishedDraft = (await callTool(studio, "pixel_status", { batchId, jobId: fin.value.id })).value.image;
+    expect(finishedDraft.kind).toBe("finish");
+    const stamped = (await typeSet(draft1b, {}, false)).value.image;
+    expect(stamped.fromId).toBe(finishedDraft.id);
+  });
 });

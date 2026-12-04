@@ -6,7 +6,7 @@ import type { BatchKind } from "@a11-wild/shared";
  * Change the text only with the owner's say, add a line to docs/decisions.md,
  * and raise RULES_VERSION so that every client reads the rules again.
  */
-export const RULES_VERSION = "2026-11-29.1";
+export const RULES_VERSION = "2026-12-05.1";
 
 /** `main` runs the batch. `writer` writes the ideas and the words. `art_director` makes and checks the pictures. `critic` judges blind. */
 export const RULE_ROLES = ["main", "writer", "art_director", "critic"] as const;
@@ -181,7 +181,13 @@ export const HOUSE_RULES: readonly HouseRule[] = [
     id: "v1-v2-redo",
     roles: MAKERS,
     kinds: ["v1", "v2"],
-    text: "A v1 or v2 draft whose checks reject it (a D item, or two F items) may be made again once with redo. A draft built round a skeleton may be made again round the same one. The new draft takes the old one's place and needs its own checks and a fresh critic rank. Make any redo before the critic ranks the drafts: once the board is checked, drafts are not made again. In an outreach batch, a draft with a warning stays pickable, so it is not made again.",
+    text: "A v1 or v2 draft whose checks reject it (a D item, or two F items) may be made again once with redo, in both client and outreach batches. A draft built round a skeleton may be made again round the same one. The new draft takes the old one's place and needs its own checks and, in client batches, a fresh critic rank. Make any redo before the board is checked (before type_set finishes on the last draft in outreach, or before the critic ranks the drafts in client batches): once checked, drafts are not made again.",
+  },
+  {
+    id: "v2-craft",
+    roles: ALL,
+    kinds: ["v2"],
+    text: "Engine v2 applies the Option B test to every idea and draft: (1) one idea where the picture and headline carry one point together; (2) a buyer's own truth or feeling in plain conversational Singapore English — never a dry product spec, shipping-rate fact, or fragment list ('49 SGD. 19 SGD SHIPPING.'); (3) calm staging with one focal product and five elements or fewer; (4) real product pixels and real food photos. Give each of the three funnel stages (tof, mof, bof) its own distinct look (backdrop, light, camera — e.g. warm studio, brand colour block, real surface, honest phone photo, top-down). In every skeleton plan, lock true pack dimensions and include real-scale cues (counter edge, tiles) via shapes when scale matters. For flat printed faces facing the camera, run product_reprint when small print smears. Run photo_finish on every v2 draft (after any repair and before type_set) so drafts look photographed by a real camera before the owner judges them.",
   },
   {
     id: "v3-finals",
@@ -274,7 +280,7 @@ export const HOUSE_RULES: readonly HouseRule[] = [
   {
     id: "first-glance",
     roles: MAKERS,
-    text: "First-glance test: the picture looks photographed by a real camera at that exact angle. If it reads as an AI image at first glance, it fails, whatever else is right. The product takes the scene's light, with a contact shadow that agrees with the other shadows; a glossy or rounded product gets the brand's real photo as a reference only. No glare or reflection across any printed letter. Prefer a simple scene of few large real objects; short prompts beat long lists of rules. Run the real-camera finish (photo_finish) on finals and hold a brand colour exact.",
+    text: "First-glance test: the picture looks photographed by a real camera at that exact angle. If it reads as an AI image at first glance, it fails, whatever else is right. The product takes the scene's light, with a contact shadow that agrees with the other shadows; a glossy or rounded product gets the brand's real photo as a reference only. No glare or reflection across any printed letter. Prefer a simple scene of few large real objects; short prompts beat long lists of rules. Run the real-camera finish (photo_finish) on v2 drafts (before type_set) and on every final, and hold a brand colour exact with keep.",
   },
   {
     id: "judge-the-ad",

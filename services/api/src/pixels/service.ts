@@ -462,7 +462,7 @@ export class PixelService {
     const { images } = this.deps;
     const image = await this.rendered(input.batchId, input.imageId);
     const root = image.rootId ? await images.get(input.batchId, image.rootId) : image;
-    if (root.kind !== "final") throw new Refusal("The real-camera finish goes on a final, or on a repair of a final. A draft stays as the model made it.");
+    if (root.kind !== "final" && root.kind !== "draft") throw new Refusal("The real-camera finish goes on a draft or a final, or on a repair of one.");
     return this.start(
       "photo_finish",
       input.batchId,
@@ -523,8 +523,8 @@ export class PixelService {
     const all = await images.list(input.batchId);
     const root = given.rootId ? await images.get(input.batchId, given.rootId) : given;
     const counted = countedOf(root, all);
-    // A final takes its words after the real-camera finish, so the grain and the softness never touch the type.
-    const on = root.kind === "final" ? finishOf(counted, all) : counted;
+    // Words go after the real-camera finish so grain and lens softness never touch the type. On a final the finish is required; on a draft it is used when run.
+    const on = root.kind === "final" ? finishOf(counted, all) : (finishOf(counted, all) ?? counted);
     if (!on) throw new Refusal(`The words go on a final after its real-camera finish. Run photo_finish on picture ${counted.id} first.`);
     const words = root.ideaId ? await copy.get(input.batchId, root.ideaId) : undefined;
     if (!words) throw new Refusal("The owner has not approved the words of this idea yet. Show him the headline and the subline as text, and save his yes with copy_approve.");
@@ -559,7 +559,7 @@ export class PixelService {
     const all = await images.list(input.batchId);
     const root = given.rootId ? await images.get(input.batchId, given.rootId) : given;
     const counted = countedOf(root, all);
-    const on = root.kind === "final" ? finishOf(counted, all) : counted;
+    const on = root.kind === "final" ? finishOf(counted, all) : (finishOf(counted, all) ?? counted);
     if (!on) throw new Refusal(`The logo goes on a final after its real-camera finish. Run photo_finish on picture ${counted.id} first.`);
     const brand = await brands.brand(batch.brandId);
     if (!brand.logo) throw new Refusal("This brand has no saved logo. Use brand_logo_save to add one from its brand_extract candidates.");
@@ -610,7 +610,8 @@ export class PixelService {
   private async setAs(batchId: string, draftId: string, all: BatchImage[], v1 = false): Promise<Record<string, unknown> | undefined> {
     const draft = all.find((image) => image.id === draftId);
     const counted = draft ? countedOf(draft, all) : undefined;
-    const onCounted = counted ? all.filter((image) => image.kind === "typeset" && image.fromId === counted.id) : [];
+    const on = counted ? (finishOf(counted, all) ?? counted) : undefined;
+    const onCounted = on ? all.filter((image) => image.kind === "typeset" && image.fromId === on.id) : [];
     const pool = onCounted.length > 0 ? onCounted : all.filter((image) => image.kind === "typeset" && image.rootId === draftId);
     const pick = v1 ? (await this.deps.picks.all(batchId)).find((entry) => entry.imageId === draftId) : undefined;
     const newest = pick ? pickedStamp(pick, all) : pool.sort((one, other) => other.createdAt.localeCompare(one.createdAt))[0];

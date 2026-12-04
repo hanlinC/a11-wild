@@ -127,8 +127,9 @@ describe("MCP server", () => {
 
     const headline = await send(rpc("prompts/get", { name: "headline_ads" }));
     expect(headline.body.result.messages[0].content.text).toContain(
-      "A draft whose checks reject it (a D item, or two F items) may be made again once now with render_submit redo; check the new draft, then rank.",
+      "Any draft rejected by its checks (a D item or two F items) may be made again once with render_submit redo before the batch moves to checked",
     );
+    expect(headline.body.result.messages[0].content.text).toContain("photo_finish on every passing draft");
   });
 
   it("answers an unknown method, an unknown tool and an unknown prompt with JSON-RPC errors", async () => {

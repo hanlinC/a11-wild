@@ -117,6 +117,60 @@ function wordedFaults(name: string, idea: IdeaInput, byId: Map<string, Fact>, ph
   return faults;
 }
 
+/** The year on the Singapore clock (UTC+8). */
+const sgYear = (at: Date) => new Date(at.getTime() + 8 * 3600_000).getUTCFullYear();
+const YEAR = /\b(?:19|20)\d{2}\b/g;
+const HYPE = /\b(?:unlock|elevate|game[- ]changer|revolutionary|next[- ]level|supercharge|unleash|redefine)\b/i;
+const FOOD_CUE = /\b(?:bowl|granola|slice|cake|crunch|spoonful|serving|dish|plate|bite|topped with)\b/i;
+
+/**
+ * Advisory copy and food-truth warnings for v2 ideas (never a refusal: the critic and owner decide).
+ * Catches fragment lists ("49 SGD. 19 SGD SHIPPING."), hype words, old years, exclamation marks,
+ * and food visuals on a product with no saved "food" close-up photo.
+ */
+export function copyWarnings(ideas: readonly IdeaInput[], photoNames: readonly string[], at = new Date()): string[] {
+  const warnings: string[] = [];
+  const year = sgYear(at);
+  const hasFoodPhoto = photoNames.some((name) => name.startsWith("food-"));
+  let warnedMissingFood = false;
+
+  for (const [index, idea] of ideas.entries()) {
+    const name = `Idea ${index + 1} ("${idea.title}")`;
+    const headline = idea.headline ?? "";
+    const subline = idea.subline ?? "";
+    const both = `${headline} ${subline}`;
+
+    const past = [...new Set(both.match(YEAR) ?? [])].filter((y) => Number(y) < year);
+    if (past.length > 0) {
+      warnings.push(`${name}: names ${past.join(", ")}; an old year or award reads outdated unless it is a founding year.`);
+    }
+
+    const hype = HYPE.exec(both);
+    if (hype) {
+      warnings.push(`${name}: uses hype word "${hype[0]}"; rewrite in plain conversational buyer words.`);
+    }
+
+    if (both.includes("!")) {
+      warnings.push(`${name}: uses an exclamation mark; keep full stops or a direct question unless the line truly earns it.`);
+    }
+
+    const clauses = headline
+      .replace(/\|/g, " ")
+      .split(/\.+/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (clauses.length >= 3 || (clauses.length === 2 && clauses.some((part) => /\d/.test(part)) && clauses.every((part) => wordCount(part) <= 4))) {
+      warnings.push(`${name}: headline "${headline}" reads like a fragment list; prefer one conversational turn in the buyer's voice.`);
+    }
+
+    if (!hasFoodPhoto && !warnedMissingFood && FOOD_CUE.test(idea.visual)) {
+      warnedMissingFood = true;
+      warnings.push('At least one idea shows food, but this product has no "food" close-up photo saved. Add one with product_photos_add (kind: "food") and verify drafts with food_crop so the model never invents food.');
+    }
+  }
+  return warnings;
+}
+
 /** The countable facts of a burst of ideas with words: its size, its spread over the funnel, and each idea's words. */
 export function burstFaults(ideas: IdeaInput[], facts: Fact[], photoNames: string[]): string[] {
   const faults: string[] = [];
