@@ -464,7 +464,7 @@ export function Showcase() {
                             loading={idx < 8 ? "eager" : "lazy"}
                             fetchPriority={idx < 4 ? "high" : "auto"}
                             decoding="async"
-                            className="block h-auto w-full object-cover"
+                            className={item.width && item.height ? "block h-auto w-full object-cover" : "block h-auto w-full bg-zinc-950/60 object-contain"}
                           />
                           <div className="t-interactive pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent px-3 pt-10 pb-2.5 opacity-0 sm:group-hover:opacity-100">
                             <p className="truncate text-micro font-medium text-white">{item.brand}</p>
