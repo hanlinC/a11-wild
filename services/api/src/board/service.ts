@@ -347,8 +347,8 @@ export class BoardService implements FinalRule {
           const out = rejected(judgedIn(batch, found.get(counted.id)));
           const on = finishOf(counted, all) ?? counted;
           const logo = !hasWords(batch.kind) ? logoOf(on, all) : undefined;
-          if (hasWords(batch.kind)) missing.push(...this.wordNeeds(batch, on, typesetOf(on, all, words), found, "draft", out));
-          else if (hasLogo || logo) missing.push(...this.logoNeeds(batch, on, logo, found, "draft", out));
+          if (hasWords(batch.kind)) missing.push(...this.wordNeeds(batch, counted, typesetOf(on, all, words), found, "draft", out));
+          else if (hasLogo || logo) missing.push(...this.logoNeeds(batch, counted, logo, found, "draft", out));
         }
         // A rank counts while it is of the pictures the owner sees now: a repair made after it, or words set after it, needs a new rank.
         const judged = new Map(ranks.get(idea.id)?.order.map((place) => [place.imageId, place.shownId]));
