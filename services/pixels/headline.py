@@ -75,6 +75,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageStat
 FORMATS = ["JPEG", "PNG", "WEBP"]
 MAX_LINES = 3
 MIN_LC = 40  # APCA lightness contrast that every line of words needs (ported from a11-adgen)
+LOGO_BUSY = 0.15  # the largest share of fine detail behind a logo set alone (engine 1)
 FOOT_MARGIN = 0.025  # the footnote is small: it may sit closer to the bottom edge than --min-margin (owner, 20-11-2026, the mirror ad)
 GOOGLE_CSS = "https://fonts.googleapis.com/css2?family={family}:wght@{wght}"
 FONT_HOST = "fonts.gstatic.com"
@@ -415,6 +416,27 @@ def backdrop_colour(im, box):
     if x1 <= x0 or y1 <= y0:
         return None
     return tuple(int(v) for v in ImageStat.Stat(im.crop((x0, y0, x1, y1)).convert("RGB")).median)
+
+
+def logo_check(im, logo, lx, ly):
+    """Engine 1 logo visibility check: stops when the backdrop behind the logo has fine detail on more than
+    LOGO_BUSY of its pixels, or when the logo's main ink gives under MIN_LC APCA against the median backdrop."""
+    box = (lx, ly, lx + logo.width - 1, ly + logo.height - 1)
+    share = busy_share(im, box)
+    if share > LOGO_BUSY:
+        sys.exit(f"the backdrop behind the logo is busy ({100 * share:.0f}% of its box has detail, more than {100 * LOGO_BUSY:.0f}%): "
+                 "keep the top fifth plain and render it again, or use a draft with a plain top")
+    back = backdrop_colour(im, box)
+    ink_mask = logo.getchannel("A").point(lambda v: 255 if v > 128 else 0)
+    if back is None or not ink_mask.getbbox():
+        return
+    ink = tuple(int(v) for v in ImageStat.Stat(logo.convert("RGB"), mask=ink_mask).median)
+    lc = apca_lc(ink, back)
+    if abs(lc) < MIN_LC:
+        light, dark = apca_lc((255, 255, 255), back), apca_lc((20, 20, 20), back)
+        sys.exit(f"the logo is hard to see: its ink ({'%02X%02X%02X' % ink}) on the backdrop behind it ({'%02X%02X%02X' % back}) gives APCA Lc {abs(lc):.0f}, "
+                 f"under {MIN_LC}. A white logo would give Lc {abs(light):.0f}, a near-black logo Lc {abs(dark):.0f}: use the kit's other logo "
+                 "(the light one on a dark backdrop), or render a plain tone of more contrast behind it")
 
 
 def main(argv=None):

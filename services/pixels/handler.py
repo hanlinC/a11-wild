@@ -26,16 +26,22 @@ if HERE not in sys.path:
 
 import box_print  # noqa: E402
 import cap_check  # noqa: E402
+import detail_merge  # noqa: E402
 import exposure  # noqa: E402
 import food_crop  # noqa: E402
 import food_grade  # noqa: E402
 import headline  # noqa: E402
 import label_transfer  # noqa: E402
+import lock_measure  # noqa: E402
 import pack_check  # noqa: E402
+import paper_clean  # noqa: E402
+import patch_merge  # noqa: E402
 import photo_finish  # noqa: E402
 import pick_check  # noqa: E402
+import print_patch  # noqa: E402
 import product_lock  # noqa: E402
 import shape_fix  # noqa: E402
+import tone_match  # noqa: E402
 
 # A picture over this many pixels is refused before it is decoded (a final is 1536 x 1920, under 3 million).
 Image.MAX_IMAGE_PIXELS = 40_000_000
@@ -728,6 +734,131 @@ def transfer_label(job):
     return {"line": line}, out
 
 
+def measure_lock(job):
+    """Measures a render's four product sides against its product-lock skeleton (a11-adgen lock_measure.py)."""
+    lock = job.fetch("lockKey")
+    render = job.fetch("renderKey")
+    given = job.input
+    argv = ["--lock", lock, "--render", render]
+    if given.get("maskKey") is not None:
+        argv += ["--mask", job.fetch("maskKey")]
+    elif given.get("blackKey") is not None and given.get("whiteKey") is not None:
+        argv += ["--black", job.fetch("blackKey"), "--white", job.fetch("whiteKey")]
+    else:
+        raise Refused("lock_measure needs maskKey, or both blackKey and whiteKey.")
+    if given.get("tol") is not None:
+        argv += ["--tol", str(float(given["tol"]))]
+    if given.get("band") is not None:
+        argv += ["--band", str(float(given["band"]))]
+    if given.get("search") is not None:
+        argv += ["--search", str(float(given["search"]))]
+    code, line = run(lock_measure.main, argv)
+    if code not in (0, None):
+        raise Refused(line or "The product changed size against its lock.")
+    return {"line": line, "passed": True}, None
+
+
+def patch_print(job):
+    """Restores real small print, badges or seals from the skeleton onto the render (a11-adgen print_patch.py)."""
+    skel = job.fetch("skeletonKey")
+    render = job.fetch("renderKey")
+    given = job.input
+    mode = given.get("mode")
+    if mode not in ("disc", "ink"):
+        raise Refused("print_patch mode must be 'disc' or 'ink'.")
+    out = job.out()
+    argv = ["--skel", skel, "--render", render, "--out", out, "--mode", mode]
+    if given.get("box") is not None:
+        argv += ["--box", numbers(given["box"], 4, "box")]
+    if given.get("maskKey") is not None:
+        argv += ["--mask", job.fetch("maskKey")]
+    if given.get("occluderKey") is not None:
+        argv += ["--occluder", job.fetch("occluderKey")]
+    if given.get("search") is not None:
+        argv += ["--search", str(int(given["search"]))]
+    code, line = run(print_patch.main, argv)
+    if code not in (0, None):
+        raise Refused(line or "print_patch could not restore the print cleanly.")
+    return {"line": line}, out
+
+
+def clean_paper(job):
+    """Removes grey clouds and ink halos from matte pack faces while keeping card texture (a11-adgen paper_clean.py)."""
+    render = job.fetch("renderKey")
+    face = job.fetch("faceKey")
+    given = job.input
+    mode = given.get("mode")
+    if mode not in ("poly", "blocks"):
+        raise Refused("paper_clean mode must be 'poly' or 'blocks'.")
+    out = job.out()
+    argv = ["--render", render, "--face", face, "--out", out, "--mode", mode]
+    for b in given.get("boxes") or []:
+        argv += ["--box", numbers(b, 4, "box")]
+    for k in given.get("keeps") or []:
+        argv += ["--keep", numbers(k, 4, "keep")]
+    code, line = run(paper_clean.main, argv)
+    if code not in (0, None):
+        raise Refused(line or "paper_clean could not clean the face.")
+    return {"line": line}, out
+
+
+def merge_detail(job):
+    """Keeps the picked draft's light and mood while taking fine detail from a high final (a11-adgen detail_merge.py)."""
+    draft = job.fetch("draftKey")
+    final = job.fetch("finalKey")
+    given = job.input
+    out = job.out()
+    argv = ["--draft", draft, "--final", final, "--out", out]
+    if given.get("sigma") is not None:
+        argv += ["--sigma", str(float(given["sigma"]))]
+    if given.get("draftOnlyKey") is not None:
+        argv += ["--draft-only", job.fetch("draftOnlyKey")]
+    code, line = run(detail_merge.main, argv)
+    if code not in (0, None):
+        raise Refused(line or "detail_merge could not merge the draft and final.")
+    return {"line": line}, out
+
+
+def merge_patch(job):
+    """Keeps a real photo intact and merges only approved changed regions from a render (a11-adgen patch_merge.py)."""
+    base = job.fetch("baseKey")
+    render = job.fetch("renderKey")
+    given = job.input
+    out = job.out()
+    argv = ["--base", base, "--render", render, "--out", out]
+    for b in given.get("boxes") or []:
+        argv += ["--box", numbers(b, 4, "box")]
+    for e in given.get("ellipses") or []:
+        argv += ["--ellipse", numbers(e, 4, "ellipse")]
+    if given.get("feather") is not None:
+        argv += ["--feather", str(float(given["feather"]))]
+    if given.get("search") is not None:
+        argv += ["--search", str(int(given["search"]))]
+    if given.get("maxDiff") is not None:
+        argv += ["--max-diff", str(float(given["maxDiff"]))]
+    code, line = run(patch_merge.main, argv)
+    if code not in (0, None):
+        raise Refused(line or "patch_merge could not merge the patches.")
+    return {"line": line}, out
+
+
+def match_tone(job):
+    """Matches a rendered region's colour to a real reference photo while keeping scene light (a11-adgen tone_match.py)."""
+    render = job.fetch("renderKey")
+    ref = job.fetch("refKey")
+    given = job.input
+    out = job.out()
+    argv = ["--render", render, "--ref", ref, "--ref-box", numbers(given.get("refBox"), 4, "refBox"), "--out", out]
+    if given.get("maskKey") is not None:
+        argv += ["--mask", job.fetch("maskKey")]
+    else:
+        argv += ["--box", numbers(given.get("box"), 4, "box"), "--hue", numbers(given.get("hue"), 2, "hue")]
+    code, line = run(tone_match.main, argv)
+    if code not in (0, None):
+        raise Refused(line or "tone_match could not match the region's colour.")
+    return {"line": line}, out
+
+
 TOOLS = {
     "skeleton": skeleton,
     "reprint": reprint,
@@ -739,6 +870,12 @@ TOOLS = {
     "photo_exposure": adjust_exposure,
     "shape_fix": fix_shape,
     "label_transfer": transfer_label,
+    "lock_measure": measure_lock,
+    "print_patch": patch_print,
+    "paper_clean": clean_paper,
+    "detail_merge": merge_detail,
+    "patch_merge": merge_patch,
+    "tone_match": match_tone,
     "food_crop": crop_food,
     "headline": set_type,
     "logo_set": set_logo,

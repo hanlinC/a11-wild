@@ -587,6 +587,100 @@ export class PixelService {
     return this.repair("label_transfer", "label_transfer", input.batchId, image, { ...rest, packKey: reference.packKey });
   }
 
+  async lockMeasure(input: { batchId: string; imageId: string; lockImageId: string; maskImageId?: string; blackImageId?: string; whiteImageId?: string; tol?: number; band?: number; search?: number }): Promise<PixelView> {
+    const { images } = this.deps;
+    const render = await this.rendered(input.batchId, input.imageId);
+    const lock = await images.get(input.batchId, input.lockImageId);
+    const payload: Record<string, unknown> = {
+      lockKey: lock.key,
+      renderKey: render.key,
+      ...(input.tol !== undefined ? { tol: input.tol } : {}),
+      ...(input.band !== undefined ? { band: input.band } : {}),
+      ...(input.search !== undefined ? { search: input.search } : {}),
+    };
+    if (input.maskImageId) {
+      payload.maskKey = (await images.get(input.batchId, input.maskImageId)).key;
+    } else if (input.blackImageId && input.whiteImageId) {
+      payload.blackKey = (await images.get(input.batchId, input.blackImageId)).key;
+      payload.whiteKey = (await images.get(input.batchId, input.whiteImageId)).key;
+    } else {
+      throw new Refusal("lock_measure needs maskImageId, or both blackImageId and whiteImageId.");
+    }
+    return this.start("lock_measure", input.batchId, payload, { imageId: render.id });
+  }
+
+  async printPatch(input: { batchId: string; imageId: string; skeletonImageId: string; mode: "disc" | "ink"; box?: number[]; maskImageId?: string; occluderImageId?: string; search?: number }): Promise<PixelView> {
+    const { images } = this.deps;
+    const render = await this.rendered(input.batchId, input.imageId);
+    const skeleton = await images.get(input.batchId, input.skeletonImageId);
+    return this.repair("print_patch", "print_patch", input.batchId, render, {
+      skeletonKey: skeleton.key,
+      mode: input.mode,
+      ...(input.box !== undefined ? { box: input.box } : {}),
+      ...(input.maskImageId ? { maskKey: (await images.get(input.batchId, input.maskImageId)).key } : {}),
+      ...(input.occluderImageId ? { occluderKey: (await images.get(input.batchId, input.occluderImageId)).key } : {}),
+      ...(input.search !== undefined ? { search: input.search } : {}),
+    });
+  }
+
+  async paperClean(input: { batchId: string; imageId: string; faceImageId: string; mode: "poly" | "blocks"; boxes?: number[][]; keeps?: number[][] }): Promise<PixelView> {
+    const { images } = this.deps;
+    const render = await this.rendered(input.batchId, input.imageId);
+    const face = await images.get(input.batchId, input.faceImageId);
+    return this.repair("paper_clean", "paper_clean", input.batchId, render, {
+      faceKey: face.key,
+      mode: input.mode,
+      ...(input.boxes !== undefined ? { boxes: input.boxes } : {}),
+      ...(input.keeps !== undefined ? { keeps: input.keeps } : {}),
+    });
+  }
+
+  async detailMerge(input: { batchId: string; draftImageId: string; finalImageId: string; sigma?: number; draftOnlyImageId?: string }): Promise<PixelView> {
+    const { images } = this.deps;
+    const draft = await this.rendered(input.batchId, input.draftImageId);
+    const final = await this.rendered(input.batchId, input.finalImageId);
+    return this.repair("detail_merge", "detail_merge", input.batchId, final, {
+      draftKey: draft.key,
+      finalKey: final.key,
+      ...(input.sigma !== undefined ? { sigma: input.sigma } : {}),
+      ...(input.draftOnlyImageId ? { draftOnlyKey: (await images.get(input.batchId, input.draftOnlyImageId)).key } : {}),
+    });
+  }
+
+  async patchMerge(input: { batchId: string; baseImageId: string; renderImageId: string; boxes?: number[][]; ellipses?: number[][]; feather?: number; search?: number; maxDiff?: number }): Promise<PixelView> {
+    const base = await this.rendered(input.batchId, input.baseImageId);
+    const render = await this.rendered(input.batchId, input.renderImageId);
+    return this.repair("patch_merge", "patch_merge", input.batchId, render, {
+      baseKey: base.key,
+      ...(input.boxes !== undefined ? { boxes: input.boxes } : {}),
+      ...(input.ellipses !== undefined ? { ellipses: input.ellipses } : {}),
+      ...(input.feather !== undefined ? { feather: input.feather } : {}),
+      ...(input.search !== undefined ? { search: input.search } : {}),
+      ...(input.maxDiff !== undefined ? { maxDiff: input.maxDiff } : {}),
+    });
+  }
+
+  async toneMatch(input: { batchId: string; imageId: string; refPhoto?: string; refImageId?: string; refBox: number[]; maskImageId?: string; box?: number[]; hue?: number[] }): Promise<PixelView> {
+    const { batches, brands, images } = this.deps;
+    const render = await this.rendered(input.batchId, input.imageId);
+    let refKey: string;
+    if (input.refImageId) {
+      refKey = (await images.get(input.batchId, input.refImageId)).key;
+    } else {
+      const product = await brands.product((await batches.get(input.batchId)).productId);
+      const chosen = input.refPhoto ? photoNamed(product, input.refPhoto) : product.photos.find((p) => p.kind === "pack");
+      if (!chosen) throw new Refusal("tone_match needs a saved product photo (refPhoto) or batch image (refImageId).");
+      refKey = chosen.key;
+    }
+    return this.repair("tone_match", "tone_match", input.batchId, render, {
+      refKey,
+      refBox: input.refBox,
+      ...(input.maskImageId ? { maskKey: (await images.get(input.batchId, input.maskImageId)).key } : {}),
+      ...(input.box !== undefined ? { box: input.box } : {}),
+      ...(input.hue !== undefined ? { hue: input.hue } : {}),
+    });
+  }
+
   /**
    * Sets the approved words and the real logo on a draft or a final, in the brand's own font. The words come from the owner's
    * approval and never from the caller, so a picture cannot carry words he did not approve.
