@@ -671,8 +671,10 @@ export class PixelService {
       throw new Refusal(`The studio holds no font file of "${input.subFamily}" for this brand. Save it with font_save, or leave subFamily out and the subline takes the headline font.`);
     }
     if (input.logo && !brand.logo) throw new Refusal("This brand has no saved logo. Use brand_logo_save to add one from its brand_extract candidates, or send logo false and tell the owner the ad has no logo yet.");
+    const layout = concept ? lockupLayout(concept.lockup, concept.ideaId, input.layout) : input.layout;
     return {
-      ...(concept ? lockupLayout(concept.lockup, concept.ideaId, input.layout) : input.layout),
+      ...layout,
+      minHead: layout.minHead ?? (batch.kind === "v2" ? 0.06 : 0.05),
       fontKey: font.key,
       ...(sub && sub.key !== font.key ? { subFontKey: sub.key } : {}),
       // A variable font holds every weight in one file: the tool sets its weight axis. A file of one weight keeps its own.
