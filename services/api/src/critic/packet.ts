@@ -1,9 +1,9 @@
-import type { Board, BrandKit, CheckItem, Fact, Idea, Insight, Product, TruthSheet } from "@a11-wild/shared";
+import type { BatchKind, Board, BrandKit, CheckItem, Fact, Idea, Insight, Product, TruthSheet } from "@a11-wild/shared";
 import { seenOf } from "../board/service.js";
 import type { CriticStep } from "./store.js";
 
 /** An idea as a blind critic reads it: what the picture is, without its author's own verdict on it. */
-export function blindIdea({ id, title, visual, device, focalPoint, elements, references, stage, headline, subline, claims, footnote }: Idea) {
+export function blindIdea({ id, title, visual, device, focalPoint, elements, references, stage, headline, subline, claims, footnote, swipeRefId, formatArchetype }: Idea) {
   return {
     id, title, visual, device, focalPoint, elements, references,
     ...(stage ? { stage } : {}),
@@ -11,6 +11,8 @@ export function blindIdea({ id, title, visual, device, focalPoint, elements, ref
     ...(subline ? { subline } : {}),
     ...(claims ? { claims } : {}),
     ...(footnote ? { footnote } : {}),
+    ...(swipeRefId ? { swipeRefId } : {}),
+    ...(formatArchetype ? { formatArchetype } : {}),
   };
 }
 
@@ -45,10 +47,14 @@ export function ideasPacket(common: Common, ideas: Idea[]) {
 }
 
 /** What a critic gets to choose one idea for each funnel stage from a burst. The order is not the author's. */
-export function burstPacket(common: Common, ideas: Idea[]) {
+export function burstPacket(common: Common, ideas: Idea[], kind: BatchKind = "v2") {
+  const readFirst =
+    kind === "v4"
+      ? 'Before you judge: rules_get with role "critic" and kind "v4", then canon_get, taste_log, references_get with kind "v4", and v4_swipe_search / v4_swipe_get (for the cited swipeRefId formats). Judge from this packet and those reads only. Do not call batch_get or board_show: they hold the author\'s own notes.'
+      : `${READ_FIRST} Also read references_get with this batch's kind: the owner's own proud ads are the bar.`;
   return {
     step: "ideas" satisfies CriticStep,
-    readFirst: `${READ_FIRST} Also read references_get with this batch's kind: the owner's own proud ads are the bar.`,
+    readFirst,
     ...about(common),
     ideas: ideas.map(blindIdea),
     task: "Choose one idea for each funnel stage: tof, mof and bof. Apply the Option B test to every idea: (1) one idea where picture and headline carry one point together (cover the headline: the picture still carries half of it); (2) a buyer's own truth or Singapore behaviour in plain conversational words — kill safe category clichés, dry spec/shipping headlines, fragment lists ('49 SGD. 19 SGD SHIPPING.'), hype words, clever abstract turns, and rival attacks the picture cannot show; (3) calm editorial staging with a real visual point of view (one focal product, 5 elements or fewer, no filler props — kill bare pack-on-plain-wall ideas that have zero art-direction tension); (4) real product pixels and real food photos — kill any idea that relies on model-invented food, impossible pack geometry, or a standalone prop/partner item instead of the saved hero product. The 3 chosen ads must differ in look (backdrop, light, camera) and truth. Check each claim against the facts. If no idea of a stage reaches the bar of an ad the owner would genuinely pay for out of his own pocket (not merely 'barely usable'), refuse that stage (ideaId null) and say what is missing; do not lower the bar. Send the three stages in one critic_select call with the ticket.",

@@ -6,7 +6,7 @@ import type { BatchKind } from "@a11-wild/shared";
  * Change the text only with the owner's say, add a line to docs/decisions.md,
  * and raise RULES_VERSION so that every client reads the rules again.
  */
-export const RULES_VERSION = "2026-12-06.1";
+export const RULES_VERSION = "2026-12-06.2";
 
 /** `main` runs the batch. `writer` writes the ideas and the words. `art_director` makes and checks the pictures. `critic` judges blind. */
 export const RULE_ROLES = ["main", "writer", "art_director", "critic"] as const;
@@ -21,8 +21,9 @@ export interface HouseRule {
 }
 
 const ALL: readonly RuleRole[] = RULE_ROLES;
-const WORDS: readonly BatchKind[] = ["v2", "v3"];
+const WORDS: readonly BatchKind[] = ["v2", "v3", "v4"];
 const CONCEPTS: readonly BatchKind[] = ["v3"];
+const V4: readonly BatchKind[] = ["v4"];
 const MAKERS: readonly RuleRole[] = ["main", "art_director", "critic"];
 const THINKERS: readonly RuleRole[] = ["main", "writer", "critic"];
 
@@ -35,7 +36,7 @@ export const HOUSE_RULES: readonly HouseRule[] = [
   {
     id: "ask-first",
     roles: ["main"],
-    text: "If the brand or the product is not given, ask for both and wait. Offer the saved brands or a new https address, then list the product pages you find. Ask which kind of ad the batch makes, each time: v1 (the picture and the logo, no words), v2 (a headline and a subline, one ad each for top, middle and bottom of funnel) or v3. There is no default.",
+    text: "If the brand or the product is not given, ask for both and wait. Offer the saved brands or a new https address, then list the product pages you find. Ask which kind of ad the batch makes, each time: v1 (the picture and the logo, no words), v2 (a headline and a subline, one ad each for top, middle and bottom of funnel), v3 (concept ads) or v4 (winning-format adaptation from the isolated v4 swipe library). There is no default.",
   },
   {
     id: "truth",
@@ -99,8 +100,8 @@ export const HOUSE_RULES: readonly HouseRule[] = [
   {
     id: "drafts",
     roles: ["main", "art_director"],
-    kinds: ["v1", "v2"],
-    text: "In v1, make two drafts for each idea that differ in camera, crop or scale. In v2, make three drafts for each idea. In v2, build each from its own skeleton; in v1, draw directly from the real product and prop photos or use a skeleton when locking a pack. Change the camera, the crop and the scale, not only the backdrop.",
+    kinds: ["v1", "v2", "v4"],
+    text: "In v1, make two drafts for each idea that differ in camera, crop or scale. In v2 and v4, make three drafts for each idea. In v2 and v4, build each from its own skeleton; in v1, draw directly from the real product and prop photos or use a skeleton when locking a pack. Change the camera, the crop and the scale, not only the backdrop.",
   },
   {
     id: "reference-ads",
@@ -132,7 +133,7 @@ export const HOUSE_RULES: readonly HouseRule[] = [
   {
     id: "burst",
     roles: THINKERS,
-    kinds: ["v2"],
+    kinds: ["v2", "v4"],
     text: "Write the whole burst before any idea is chosen: 24 to 30 ideas, 8 or more for each of top, middle and bottom of funnel, and save all of them. A fresh blind critic chooses one for each stage. When it refuses a stage, write more; never lower the bar. Two rounds at most: after a second critic that still refuses a stage, stop and tell the owner what is missing.",
   },
   {
@@ -180,13 +181,13 @@ export const HOUSE_RULES: readonly HouseRule[] = [
   {
     id: "v1-v2-redo",
     roles: MAKERS,
-    kinds: ["v1", "v2"],
+    kinds: ["v1", "v2", "v4"],
     text: "A v1 or v2 draft whose checks reject it (a D item, or two F items) may be made again once with redo, in both client and outreach batches. A draft built round a skeleton may be made again round the same one. The new draft takes the old one's place and needs its own checks and, in client batches, a fresh critic rank. Make any redo before the board is checked (before type_set finishes on the last draft in outreach, or before the critic ranks the drafts in client batches): once checked, drafts are not made again.",
   },
   {
     id: "v2-craft",
     roles: ALL,
-    kinds: ["v2"],
+    kinds: ["v2", "v4"],
     text: "Engine v2 applies the Option B test to every idea and draft: (1) one idea where the picture and headline carry one point together; (2) a buyer's own truth or feeling in plain conversational Singapore English — never a dry product spec, shipping-rate fact, or fragment list ('49 SGD. 19 SGD SHIPPING.'); (3) calm staging with one focal product and five elements or fewer; (4) real product pixels and real food photos. Every v2 ad for a packaged product must hero a saved pack-* photo of the saved product — never a standalone prop or partner-branded item without the hero product. A clean straight-on pack on a matte seamless sweep is the minimum usable floor, never the ceiling: push past bare dead-centre packshots toward paid-ad craft with a real visual point of view (editorial lighting, hard architectural or window shadows, asymmetric negative space, bold colour blocking, macro crops, or one earned real-photo prop). Give each of the three funnel stages (tof, mof, bof) its own distinct look (backdrop, light, camera). Across the three drafts of one idea, genuinely vary composition, crop, scale, and staging — never repeat three sizes of the same dead-centre box or three fake AI stone/wood tabletops — while keeping logoWidth, logoTop and headline size consistent across the trio. In every skeleton plan, lock true pack dimensions and include real-scale cues (counter edge, tiles) via shapes when scale matters; for glossy or rounded products, pass real photos as references rather than skeleton-pasting flat cut-outs. Check small props at full size for doubled or extra parts. Repair in code only with the right tool before photo_finish: shape_fix for 1–8% aspect drift, label_transfer or product_reprint for smeared front-on print, and photo_exposure for whole-frame exposure (never brighten only one face or shift a shadowed product in code). After shape_fix on a two-tone or multi-band pack, visually verify every band's vertical edges stay flush against the real packshot. Pass pastel wall colours in photo_finish keep so walls stay true. Measure productTop on the actual rendered draft before type_set, keep every text run at APCA Lc >= 40, and never allow choked or squinting-small type (default minHead >= 0.06, subRatio 0.44–0.50, gap >= 0.45, subWeight >= 500). Run photo_finish on every v2 draft (after any repair and before type_set) so drafts look photographed by a real camera before the owner judges them.",
   },
   {
@@ -342,6 +343,12 @@ export const HOUSE_RULES: readonly HouseRule[] = [
     id: "pack-check-box",
     roles: MAKERS,
     text: "When a pack stands on a table, plinth or textured surface in any ad (v1, v2 or v3), pass a tight box [x0, y0, x1, y1] to pack_check that ends at the pack's base so the surface never merges into the pack. For skeleton ads, pack_check auto-bounds from the skeleton when box is omitted; on any ad, a full-width surface bleed is refused rather than saved as D11.",
+  },
+  {
+    id: "v4-winning-format",
+    roles: ALL,
+    kinds: V4,
+    text: "Engine v4 adapts proven static ad structures from its isolated v4 swipe library (v4_swipe_search / v4_swipe_get) — never from v1/v2/v3 swipe_search. Every v4 idea names a real swipeRefId and formatArchetype (us-vs-them, annotated-callout, social-proof, editorial-headline, offer-anchor, before-after, product-hero, ugc-native). Adapt ONLY the visual architecture, hierarchy, and commercial rhythm; NEVER copy the reference brand's name, claims, words, logo, or assets. Every claim, number, and product photo must come from the target brand's own saved facts and real product photos, and every draft and final goes through our full Python pixel kit (skeleton, pack_check, lock_measure, photo_finish, type_set, and targeted repairs). The owner picks drafts and finals.",
   },
   {
     id: "missing-step",

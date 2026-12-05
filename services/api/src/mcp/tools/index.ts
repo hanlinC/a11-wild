@@ -44,6 +44,7 @@ import { CanonStore } from "../../taste/canon.js";
 import { TasteLog } from "../../taste/log.js";
 import { References } from "../../taste/references.js";
 import { SwipeFile } from "../../taste/swipe.js";
+import { V4SwipeLibrary } from "../../taste/v4-swipe.js";
 import { TruthStore } from "../../truth/store.js";
 import type { Net } from "../../urlsafety.js";
 import type { ToolDefinition } from "../registry.js";
@@ -108,6 +109,7 @@ export function studioTools(parts: StudioParts) {
   const canon = new CanonStore(table, now);
   const tasteLog = new TasteLog(table, now);
   const swipe = new SwipeFile(table, now);
+  const v4Swipe = new V4SwipeLibrary(table, now);
   const reads = new BatchReads(table, now);
   const importer = new Importer({ table, canon, tasteLog, swipe, brands, pictures, net, now });
   const truth = new TruthStore(table, facts, now);
@@ -158,16 +160,16 @@ export function studioTools(parts: StudioParts) {
   const desk = new OutreachDesk({ store: outreachStore, batches, board, ledger });
   const ownPicture = new OwnPicture({ store: outreachStore, pictures });
   const outreachPicks = new OutreachPicks({ store: outreachStore, batches, board });
-  const services = { outreach: { store: outreachStore, sequence, desk, picture: ownPicture, picks: outreachPicks }, learning, proposals, brandNotes, ledger, gate, parallel, brands, facts, canon, tasteLog, swipe, reads, importer, batches, truth, images, renders, render, checks, picks, board, jobs, pixels, calibration, critic, conceptPicks, conceptBoard, directions, done, copy, meta, packs, pack, clients, comments, notices, uploads, results, made, references, showcase, showcaseStore };
+  const services = { outreach: { store: outreachStore, sequence, desk, picture: ownPicture, picks: outreachPicks }, learning, proposals, brandNotes, ledger, gate, parallel, brands, facts, canon, tasteLog, swipe, v4Swipe, reads, importer, batches, truth, images, renders, render, checks, picks, board, jobs, pixels, calibration, critic, conceptPicks, conceptBoard, directions, done, copy, meta, packs, pack, clients, comments, notices, uploads, results, made, references, showcase, showcaseStore };
   const tools: ToolDefinition[] = [
     ...coreTools(config),
     ...spendTools({ ledger, gate }),
     ...brandTools({ batches, brands, brandNotes, canon, packs, parallel, pictures, net }),
     ...factTools({ brands, facts, parallel }),
     ...leadTools({ brands, parallel, watches: new Watches(table, parallel, now) }),
-    ...tasteTools({ canon, tasteLog, swipe, reads, references, batches, pictures, net, brands, learning, proposals, brandNotes, showcase, made }),
+    ...tasteTools({ canon, tasteLog, swipe, v4Swipe, reads, references, batches, pictures, net, brands, learning, proposals, brandNotes, showcase, made }),
     ...importTools({ importer }),
-    ...batchTools({ batches, brands, facts, truth, reads, critic: criticStore, done, copy, briefs, desk }),
+    ...batchTools({ batches, brands, facts, truth, reads, critic: criticStore, done, copy, briefs, desk, v4Swipe }),
     ...conceptTools({ batches, brands, facts, reads, briefs, conceptPicks, conceptBoard }),
     ...directionTools({ batches, copy, directions, drafts: board }),
     ...copyTools({ batches, brands, facts, copy }),

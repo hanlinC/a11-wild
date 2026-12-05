@@ -116,7 +116,29 @@ Step 8. Report after each brand in one line: the brand, the kind, what it cost, 
 
 You never send a message, say yes to an ad or log a reply. The making of an ad needs no number and no address; when the owner asks for work that needs a prospect's contacts, read them with outreach_contacts and use them for that work only. If a step names work for which the server lists no tool, stop and tell the owner which step is missing.`;
 
+const WINNING_FORMAT_ADAPTATION = `Winning-format ads (v4) for one brand and one product: three static 4:5 ads adapted from proven high-longevity static ad architectures in Engine v4's isolated 544-ad swipe library. House rules version ${RULES_VERSION}. Follow every rule from rules_get and call every step in order; the server refuses a step whose predecessor is missing.
+
+Step 1. Rules and brief. Call rules_get with role "main" and kind "v4". If the owner has not named the brand and the product, ask for both and wait. Read brand_list (or brand_extract / product_save / product_photos_add), then call batch_create with kind "v4".
+
+Step 2. Truth first. Research the product (search / page_read) and save every factual claim with exact quote and source URL (facts_save), then save the truth sheet (truth_save). Never invent claims or borrow claims from any swipe reference.
+
+Step 3. Isolated v4 swipe research. Read canon_get, taste_log, references_get (with kind "v4"), and v4_swipe_search (passing batchId on each). Filter v4_swipe_search by category, archetype, or minDays to find high-longevity static winners whose structure fits the product's funnel stages (TOF, MOF, BOF). Call v4_swipe_get on your candidate IDs to inspect the S3-mirrored reference images and study their visual hierarchy, framing, callout structure, and commercial rhythm. Never copy the reference brand's copy, claims, logo, or assets — adapt the structural format only.
+
+Step 4. Ideas (TOF, MOF, BOF). Write 24 to 30 ideas (at least 8 per stage) with ideas_save. Every idea must name swipeRefId (a real ID from v4_swipe_search), formatArchetype, shows (real saved photos, heroing at least one pack-* photo for packaged products), headline, subline, and verified claims. Keep the same Singapore-calibrated buyer voice and Option B bar as Engine v2.
+
+Step 5. Blind critic and copy approval. Hand only the batch id to a fresh blind critic (critic_open with step "ideas" -> critic_select) to choose one idea per funnel stage (tof, mof, bof). Approve the words (copy_approve) — in client batches show the owner the three ideas as text and wait for his yes; in outreach batches approve per standing rule. Save the brand font (font_save) before rendering drafts.
+
+Step 6. Drafts with full Python pixel kit. Send one draft first to read the real price (at US$1 or more for the batch, ask the owner first). Build real-photo skeletons (skeleton_make with plan), render 3 genuinely varied drafts per idea (render_submit), inspect bare drafts with pack_check, lock_measure (with exact black/white mattes via skeleton_make when layout-locked), food_crop where food shows, and checks_save. Apply targeted pixel repairs (shape_fix, label_transfer, product_reprint, print_patch, paper_clean, tone_match, photo_exposure) and photo_finish before setting crisp brand typography with type_set. In client batches, have a fresh blind critic rank each idea's drafts (critic_open with step "drafts" -> critic_rank) before calling board_show; in outreach batches call outreach_show directly. Never pick a draft or make a final before the owner's pick.
+
+Step 7. Finals after owner pick. Render the high-resolution final of each picked draft (render_submit), verify fidelity with pick_check, pack_check, and lock_measure (using exact black/white mattes via skeleton_make with surface/props omitted), apply any needed detail_merge / patch_merge / print_patch / paper_clean / photo_finish / type_set, save final checks (checks_save), and finish with batch_done.`;
+
 export const PROMPTS: readonly Prompt[] = [
+  {
+    name: "winning_format_adaptation",
+    title: "Winning-format ads (v4)",
+    description: "The Engine v4 pipeline: adapt proven high-longevity static ad architectures from the isolated 544-ad AWS swipe library to the brand's real product and verified facts, finished with the full Python pixel kit.",
+    text: WINNING_FORMAT_ADAPTATION,
+  },
   {
     name: "outreach",
     title: "Outreach ads",
