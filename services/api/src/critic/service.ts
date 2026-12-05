@@ -96,7 +96,7 @@ export class CriticService {
       if (ideas.length === 0) throw new Refusal("This batch has no ideas yet. The main agent saves them first (ideas_save).");
       await this.roundLeft(batch);
       if (hasWords(batch.kind)) {
-        return { ...burstPacket(common, shuffled(ideas, stamp)), ...(await critic.issue(batchId, { step, ideaIds: ideas.map((idea) => idea.id), stamp })) };
+        return { ...burstPacket(common, shuffled(ideas, stamp), batch.kind), ...(await critic.issue(batchId, { step, ideaIds: ideas.map((idea) => idea.id), stamp })) };
       }
       return { ...ideasPacket(common, ideas), ...(await critic.issue(batchId, { step, ideaIds: ideas.map((idea) => idea.id), stamp })) };
     }
