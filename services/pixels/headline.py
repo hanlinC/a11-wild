@@ -379,6 +379,13 @@ def foot(im, a, font_path, color, left, right):
     if share > 0.08:
         other = "right" if a.footnote_align == "left" else "left"
         sys.exit(f"the footnote would sit on an object or a shadow edge ({100 * share:.0f}% of its box has detail, more than 8%): try --footnote-align {other} or move --footnote-y")
+    back = backdrop_colour(im, (x + b[0], y + b[1], x + b[2], y + b[3]))
+    if back is not None:
+        lc = apca_lc(color, back)
+        if abs(lc) < MIN_LC:
+            light, dark = apca_lc((255, 255, 255), back), apca_lc((20, 20, 20), back)
+            sys.exit(f"the footnote is hard to read: {a.color} on the backdrop under it ({'%02X%02X%02X' % back}) gives APCA Lc {abs(lc):.0f}, under {MIN_LC}. "
+                     f"White would give Lc {abs(light):.0f}, near-black Lc {abs(dark):.0f}: move --footnote-y or change --color")
     layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
     ImageDraw.Draw(layer).text((x, y), a.footnote, font=f, fill=color + (round(255 * 0.8),))
     im.paste(Image.alpha_composite(im.convert("RGBA"), layer).convert("RGB"))
