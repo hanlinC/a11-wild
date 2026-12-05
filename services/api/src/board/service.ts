@@ -181,7 +181,6 @@ export class BoardService implements FinalRule {
 
   /** Separates pack references on the picture from those on its concept rough. */
   async packEvidence(batch: Batch, image: BatchImage, allImages: readonly BatchImage[]): Promise<{ direct: boolean; rough: boolean }> {
-    if (batch.kind !== "v3" && batch.kind !== "v1") return { direct: true, rough: false };
     const { brands, images, jobs, renders } = this.deps;
     const product = await brands.product(batch.productId);
     const packPhotos = product.photos.filter((photo) => photo.kind === "pack");
