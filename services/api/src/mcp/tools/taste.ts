@@ -282,6 +282,7 @@ export function tasteTools({ canon, tasteLog, swipe, v4Swipe, reads, references,
         limit: z.number().int().min(1).max(50).default(20),
         batchId,
       },
+      writes: true,
       handler: async ({ query, category, archetype, minDays, includeUnavailable, limit, batchId }) => {
         const result = await v4Swipe.search({
           ...(query !== undefined ? { query } : {}),
