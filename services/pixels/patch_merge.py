@@ -125,20 +125,31 @@ def main(argv=None):
     for b in boxes + ellipses:
         if b[2] > W or b[3] > H:
             sys.exit(f"the area {b} is outside --base ({W}x{H})")
+    feather = a.feather
+    search = a.search
     if rend_im.size != base_im.size:
-        rend_im = rend_im.resize(base_im.size, Image.LANCZOS)
+        if rend_im.width > W or rend_im.height > H:
+            # Never downsize a high-resolution final onto a lower-resolution draft base.
+            sx, sy = rend_im.width / W, rend_im.height / H
+            base_im = base_im.resize(rend_im.size, Image.LANCZOS)
+            boxes = [(round(b[0] * sx), round(b[1] * sy), round(b[2] * sx), round(b[3] * sy)) for b in boxes]
+            ellipses = [(round(e[0] * sx), round(e[1] * sy), round(e[2] * sx), round(e[3] * sy)) for e in ellipses]
+            feather = feather * sx
+            search = round(search * sx)
+        else:
+            rend_im = rend_im.resize(base_im.size, Image.LANCZOS)
     base = np.asarray(base_im).astype(np.float32)
     rend = np.asarray(rend_im).astype(np.float32)
     mask = patch_mask(base_im.size, boxes, ellipses)
     # Align on the areas that must not change: outside the patches and their soft edge.
-    grow = int(a.feather * 2) + 9
+    grow = int(feather * 2) + 9
     keep = np.asarray(mask.filter(ImageFilter.MaxFilter(2 * (grow // 2) + 1))) == 0
-    dx, dy, diff = best_shift(base, rend, keep, a.search)
+    dx, dy, diff = best_shift(base, rend, keep, search)
     if diff > a.max_diff:
         sys.exit(f"the render does not match the real photo outside the patches (mean difference {diff:.1f} after the best shift "
                  f"{dx},{dy}; the limit is {a.max_diff}): it moved the composition. Render it again with \"keep the exact composition\".")
     moved = shifted(rend, dx, dy, base)
-    soft = mask.filter(ImageFilter.GaussianBlur(a.feather)) if a.feather > 0 else mask
+    soft = mask.filter(ImageFilter.GaussianBlur(feather)) if feather > 0 else mask
     if a.debug:
         soft.save(a.debug)
     w = np.asarray(soft).astype(np.float32)[..., None] / 255
