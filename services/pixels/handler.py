@@ -745,7 +745,10 @@ def measure_lock(job):
     elif given.get("blackKey") is not None and given.get("whiteKey") is not None:
         argv += ["--black", job.fetch("blackKey"), "--white", job.fetch("whiteKey")]
     else:
-        # Auto-derive the product mask directly from the lock skeleton's plain backdrop when no separate mask image exists.
+        # Auto-derive the product mask by border-seeded flood-fill on the flat synthetic skeleton backdrop
+        # so low-contrast pale pack edges stay inside the silhouette instead of falling back to dark label ink.
+        import cv2
+
         with Image.open(lock, formats=FORMATS) as lim:
             arr = np.asarray(lim.convert("RGB"), dtype=np.int16)
         if given.get("bg") is not None:
@@ -754,8 +757,12 @@ def measure_lock(job):
         else:
             corners = np.concatenate([arr[:12, :12].reshape(-1, 3), arr[:12, -12:].reshape(-1, 3), arr[-12:, :12].reshape(-1, 3), arr[-12:, -12:].reshape(-1, 3)], axis=0)
             bg_rgb = np.median(corners, axis=0).astype(np.int16)
-        fg = (np.abs(arr - bg_rgb).max(axis=2) > 18).astype(np.uint8) * 255
-        if int((fg > 0).sum()) < 200:
+        bg_like = (np.abs(arr - bg_rgb).max(axis=2) <= 6).astype(np.uint8)
+        n_labels, labels = cv2.connectedComponents(bg_like, connectivity=4)
+        border_labels = set(np.unique(np.concatenate([labels[0, :], labels[-1, :], labels[:, 0], labels[:, -1]]))) - {0}
+        is_bg = np.isin(labels, list(border_labels)) if border_labels else (bg_like > 0)
+        fg = (~is_bg).astype(np.uint8) * 255
+        if int((fg > 0).sum()) < 200 or int((fg > 0).sum()) > int(arr.shape[0] * arr.shape[1] * 0.95):
             raise Refused("lock_measure could not isolate the product from the lock skeleton; pass bg or maskKey.")
         mask_path = os.path.join(job.folder, "auto_lock_mask.png")
         Image.fromarray(fg, mode="L").save(mask_path)
