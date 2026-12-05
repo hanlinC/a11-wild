@@ -153,7 +153,9 @@ class Handler(unittest.TestCase):
         self.store.add("batches/b1/drafts/stretched.png", stretched)
         stretched_res = self.job("pack_check", packKey="products/p/pack.png", renderKey="batches/b1/drafts/stretched.png", at=[512, 900], bg="E83C28", hint={"cx": 0.5, "base": 1100 / 1280, "height": 450 / 1280})
         self.assertTrue(stretched_res["ok"] and not stretched_res["passed"], stretched_res)
-        # Even inside a cropped tabletop fallback, a stage-coloured horizontal band (<=3% of full height) still bridges via --full-height.
+        # Tight explicit box with small top margin (8px < 3%*1280/2) does not inflate pack height to the crop edge.
+        tight = self.job("pack_check", **args, around=[400, 642, 624, 1100])
+        self.assertTrue(tight["ok"] and tight["passed"], tight)
         banded = on_table.copy()
         banded[860:890, :] = (232, 60, 40)  # 30px stage-coloured band (< 3% of 1280 = 38px)
         self.store.add("batches/b1/drafts/banded_table.png", Image.fromarray(banded))

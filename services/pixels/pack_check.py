@@ -63,7 +63,9 @@ def close_bands(mask, full_height=0):
     A thicker band still splits the pack: the printed pixel height then is too small, so check it against the picture."""
     ref_h = full_height if full_height > 0 else mask.shape[0]
     k = max(3, int(round(ref_h * 0.03)) | 1)
-    return cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((k, 1), np.uint8)).astype(bool)
+    padded = np.pad(mask.astype(np.uint8), ((k, k), (0, 0)), constant_values=0)
+    closed = cv2.morphologyEx(padded, cv2.MORPH_CLOSE, np.ones((k, 1), np.uint8))
+    return closed[k:-k, :].astype(bool)
 
 
 def region(mask, x, y):
