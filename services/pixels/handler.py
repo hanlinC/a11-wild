@@ -26,13 +26,16 @@ if HERE not in sys.path:
 
 import box_print  # noqa: E402
 import cap_check  # noqa: E402
+import exposure  # noqa: E402
 import food_crop  # noqa: E402
 import food_grade  # noqa: E402
 import headline  # noqa: E402
+import label_transfer  # noqa: E402
 import pack_check  # noqa: E402
 import photo_finish  # noqa: E402
 import pick_check  # noqa: E402
 import product_lock  # noqa: E402
+import shape_fix  # noqa: E402
 
 # A picture over this many pixels is refused before it is decoded (a final is 1536 x 1920, under 3 million).
 Image.MAX_IMAGE_PIXELS = 40_000_000
@@ -604,6 +607,74 @@ def open_pack(job):
     return {"line": line}, out
 
 
+def adjust_exposure(job):
+    """Whole-picture exposure gain (or brightness measure against a picked draft), ported from a11-adgen exposure.py."""
+    picture = job.fetch("renderKey")
+    given = job.input
+    argv = ["--in", picture]
+    out = None
+    if given.get("measure") is not None:
+        ref = job.fetch("refKey")
+        argv += [
+            "--measure", numbers(given["measure"], 4, "measure"),
+            "--ref", ref,
+            "--ref-box", numbers(given["refBox"], 4, "refBox"),
+        ]
+    else:
+        out = job.out()
+        argv += ["--out", out, "--gain", str(float(given["gain"]))]
+        if given.get("shoulder") is not None:
+            argv += ["--shoulder", str(float(given["shoulder"]))]
+    _, line = run(exposure.main, argv)
+    return {"line": line}, out
+
+
+def fix_shape(job):
+    """Measures a front-on product's H/W drift against the packshot and corrects 1-8% drift in code (a11-adgen shape_fix.py)."""
+    picture = job.fetch("renderKey")
+    pack = job.fetch("packKey")
+    given = job.input
+    out = job.out()
+    argv = [
+        "--in", picture, "--out", out,
+        "--body", colour(given.get("body"), "body"),
+        "--at", numbers(given.get("at"), 2, "at"),
+        "--packshot", pack,
+        "--pack-at", numbers(given.get("packAt"), 2, "packAt"),
+    ]
+    if given.get("capH") is not None:
+        argv += ["--cap-h", str(float(given["capH"]))]
+    if given.get("tolerance") is not None:
+        argv += ["--tolerance", str(float(given["tolerance"]))]
+    if given.get("maxChange") is not None:
+        argv += ["--max-change", str(float(given["maxChange"]))]
+    _, line = run(shape_fix.main, argv)
+    return {"line": line}, out
+
+
+def transfer_label(job):
+    """Transfers sharp packshot ink onto a front-on product while keeping scene light (a11-adgen label_transfer.py)."""
+    picture = job.fetch("renderKey")
+    pack = job.fetch("packKey")
+    given = job.input
+    out = job.out()
+    argv = [
+        "--in", picture, "--out", out,
+        "--body", colour(given.get("body"), "body"),
+        "--at", numbers(given.get("at"), 2, "at"),
+        "--packshot", pack,
+        "--pack-at", numbers(given.get("packAt"), 2, "packAt"),
+    ]
+    if given.get("inset") is not None:
+        argv += ["--inset", numbers(given["inset"], 4, "inset", whole=False)]
+    if given.get("minScore") is not None:
+        argv += ["--min-score", str(float(given["minScore"]))]
+    if given.get("lightPrint"):
+        argv.append("--light-print")
+    _, line = run(label_transfer.main, argv)
+    return {"line": line}, out
+
+
 TOOLS = {
     "skeleton": skeleton,
     "reprint": reprint,
@@ -612,6 +683,9 @@ TOOLS = {
     "cap_check": check_cap,
     "pick_check": check_pick,
     "photo_finish": finish,
+    "photo_exposure": adjust_exposure,
+    "shape_fix": fix_shape,
+    "label_transfer": transfer_label,
     "food_crop": crop_food,
     "headline": set_type,
     "logo_set": set_logo,

@@ -7,6 +7,8 @@ const px = z.number().int().min(0).max(4096);
 const fraction = z.number().min(0).max(1);
 const colour = z.string().regex(/^#?[0-9a-fA-F]{6}$/, "A colour as RRGGBB.");
 const box = z.tuple([px, px, px, px]);
+const point = z.tuple([px, px]);
+const photoName = z.string().regex(/^(pack|food|prop|detail)-\d{1,2}$/, 'A saved photo name such as "pack-1".');
 const packNumber = z.number().int().min(1).max(12);
 const packNumberDescription = "Number the packs of a picture from the left, 1 to 12; each pack keeps its own result.";
 const packCheckNumberDescription = `${packNumberDescription} This picture's layout and references use more than one pack photo: give pack, the pack's number from the left in this picture (1 if it shows only one pack).`;
@@ -354,6 +356,91 @@ export function pixelTools({ pixels }: { pixels: PixelService }): ToolDefinition
       writes: true,
       needsRules: true,
       handler: (input) => pixels.boxPrint(input),
+    }),
+    defineTool({
+      name: "photo_exposure",
+      description:
+        "Adjusts whole-picture exposure evenly with a soft highlight roll-off (like a camera exposure dial) or measures a product front's brightness against a picked draft. Free. Ported from a11-adgen exposure.py. Never brighten only the product face in code (it looks pasted in); use this to lift or lower the whole frame before photo_finish.",
+      input: {
+        batchId: id,
+        imageId,
+        gain: z.number().min(0.5).max(1.8).optional().describe("Whole-picture exposure multiplier (e.g. 1.07). Omit when using measure."),
+        shoulder: z.number().min(0.3).max(0.99).optional().describe("Luminance where highlight roll-off starts (default 0.72)."),
+        measure: box.optional().describe("X0,Y0,X1,Y1 of a product front in this picture to compare brightness against refImageId."),
+        refImageId: id.optional().describe("The picked draft to compare brightness against when using measure."),
+        refBox: box.optional().describe("X0,Y0,X1,Y1 of the same product front in refImageId."),
+      },
+      writes: true,
+      needsRules: true,
+      handler: ({ gain, shoulder, measure, refImageId, refBox, ...input }) =>
+        pixels.exposure({
+          ...input,
+          ...(gain !== undefined ? { gain } : {}),
+          ...(shoulder !== undefined ? { shoulder } : {}),
+          ...(measure !== undefined ? { measure } : {}),
+          ...(refImageId !== undefined ? { refImageId } : {}),
+          ...(refBox !== undefined ? { refBox } : {}),
+        }),
+    }),
+    defineTool({
+      name: "shape_fix",
+      description:
+        "Measures a front-on product's H/W aspect ratio against the saved packshot and fixes 1-8% width/height drift cleanly in code (refuses >8% drift so you re-render instead). Free. Ported from a11-adgen shape_fix.py. Run before label_transfer and photo_finish when a bottle/pouch/box drifted slightly wider or taller.",
+      input: {
+        batchId: id,
+        imageId,
+        body: colour.describe("The product body's plain label colour as RRGGBB."),
+        at: point.describe("X,Y point on the plain label colour in the render, in pixels."),
+        packAt: point.describe("X,Y point on the plain label colour in the saved packshot, in pixels."),
+        photo: photoName.optional().describe('Which saved product photo to match, e.g. "pack-2". Default: the skeleton\'s pack photo.'),
+        pack: z.number().int().min(1).max(20).optional().describe("1-based pack photo number when photo is omitted."),
+        item: z.number().int().min(1).max(12).optional().describe("Which item of the skeleton plan (1-based)."),
+        capH: z.number().gt(0).max(2).optional().describe("Cap height / body width ratio from the packshot, to also match cap width."),
+        tolerance: z.number().min(0).max(0.1).optional().describe("Relative H/W difference that needs no fix (default 0.01)."),
+        maxChange: z.number().gt(0).max(0.25).optional().describe("Maximum drift to fix before refusing (default 0.08)."),
+      },
+      writes: true,
+      needsRules: true,
+      handler: ({ photo, pack, item, capH, tolerance, maxChange, ...input }) =>
+        pixels.shapeFix({
+          ...input,
+          ...(photo !== undefined ? { photo } : {}),
+          ...(pack !== undefined ? { pack } : {}),
+          ...(item !== undefined ? { item } : {}),
+          ...(capH !== undefined ? { capH } : {}),
+          ...(tolerance !== undefined ? { tolerance } : {}),
+          ...(maxChange !== undefined ? { maxChange } : {}),
+        }),
+    }),
+    defineTool({
+      name: "label_transfer",
+      description:
+        "Transfers crisp ink from the saved front-on packshot onto a glossy or rounded product's front label while keeping the scene's light, specular highlight and shadows. Free. Ported from a11-adgen label_transfer.py. Use after shape_fix and before photo_finish when the model softened small label print.",
+      input: {
+        batchId: id,
+        imageId,
+        body: colour.describe("The product body's plain label colour as RRGGBB."),
+        at: point.describe("X,Y point on the plain label colour in the render, in pixels."),
+        packAt: point.describe("X,Y point on the plain label colour in the saved packshot, in pixels."),
+        photo: photoName.optional().describe('Which saved product photo to read ink from, e.g. "pack-2". Default: the skeleton\'s pack photo.'),
+        pack: z.number().int().min(1).max(20).optional().describe("1-based pack photo number when photo is omitted."),
+        item: z.number().int().min(1).max(12).optional().describe("Which item of the skeleton plan (1-based)."),
+        inset: z.tuple([fraction, fraction, fraction, fraction]).optional().describe("Label box inside the body [left,top,right,bottom] as shares of body width (default [0.07,0.10,0.07,0.07])."),
+        minScore: z.number().min(0).max(1).optional().describe("Minimum ink alignment score required to apply (default 0.35)."),
+        lightPrint: z.boolean().optional().describe("Also transfer sharp light print away from dark ink; only when the packshot has no sharp glare on the label."),
+      },
+      writes: true,
+      needsRules: true,
+      handler: ({ photo, pack, item, inset, minScore, lightPrint, ...input }) =>
+        pixels.labelTransfer({
+          ...input,
+          ...(photo !== undefined ? { photo } : {}),
+          ...(pack !== undefined ? { pack } : {}),
+          ...(item !== undefined ? { item } : {}),
+          ...(inset !== undefined ? { inset } : {}),
+          ...(minScore !== undefined ? { minScore } : {}),
+          ...(lightPrint !== undefined ? { lightPrint } : {}),
+        }),
     }),
     defineTool({
       name: "pixel_status",

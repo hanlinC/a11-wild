@@ -70,10 +70,11 @@ import urllib.parse
 import urllib.request
 
 import numpy as np
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageStat
 
 FORMATS = ["JPEG", "PNG", "WEBP"]
 MAX_LINES = 3
+MIN_LC = 40  # APCA lightness contrast that every line of words needs (ported from a11-adgen)
 FOOT_MARGIN = 0.025  # the footnote is small: it may sit closer to the bottom edge than --min-margin (owner, 20-11-2026, the mirror ad)
 GOOGLE_CSS = "https://fonts.googleapis.com/css2?family={family}:wght@{wght}"
 FONT_HOST = "fonts.gstatic.com"
@@ -383,6 +384,32 @@ def foot(im, a, font_path, color, left, right):
     im.paste(Image.alpha_composite(im.convert("RGBA"), layer).convert("RGB"))
 
 
+def apca_y(rgb):
+    """APCA screen luminance of an sRGB colour (0..255), with its soft clamp for near-black."""
+    r, g, b = (c / 255 for c in rgb)
+    y = 0.2126729 * r ** 2.4 + 0.7151522 * g ** 2.4 + 0.0721750 * b ** 2.4
+    return y + (0.022 - y) ** 1.414 if y < 0.022 else y
+
+
+def apca_lc(text, back):
+    """APCA-W3 lightness contrast (Lc) of text on a backdrop: positive for dark words, negative for light words."""
+    yt, yb = apca_y(text), apca_y(back)
+    if yb > yt:
+        s = (yb ** 0.56 - yt ** 0.57) * 1.14
+        return 0.0 if s < 0.1 else (s - 0.027) * 100
+    s = (yb ** 0.65 - yt ** 0.62) * 1.14
+    return 0.0 if s > -0.1 else (s + 0.027) * 100
+
+
+def backdrop_colour(im, box):
+    """The median colour of the backdrop in a box (the picture before any word is drawn)."""
+    W, H = im.size
+    x0, y0, x1, y1 = max(0, int(box[0])), max(0, int(box[1])), min(W, int(box[2]) + 1), min(H, int(box[3]) + 1)
+    if x1 <= x0 or y1 <= y0:
+        return None
+    return tuple(int(v) for v in ImageStat.Stat(im.crop((x0, y0, x1, y1)).convert("RGB")).median)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--in", dest="src", required=True)
@@ -494,6 +521,7 @@ def main(argv=None):
 
     ink = [0]  # the lowest drawn pixel row: descenders and marks such as a cedilla count (the --product-top check)
     boxes = []  # each drawn line's ink box (the split check)
+    runs = []  # each run of one colour with its ink box (the APCA contrast check)
     src = im.copy()  # the backdrop under the words, before any drawing
 
     def put(lines, font, step, y, anchor="la", marked=frozenset()):
@@ -504,11 +532,18 @@ def main(argv=None):
             boxes.append(draw.textbbox((x, y), line, font=font, anchor=anchor))
             if marked:  # word by word, so the accent words take their own colour; the spaces keep the line's own width
                 words = line.split(" ")
+                accented = any(word.casefold() in marked for word in words)
+                if not accented:
+                    runs.append((boxes[-1], color))
                 for i, word in enumerate(words):
-                    draw.text((x, y), word, font=font, fill=accent_color if word.casefold() in marked else color, anchor=anchor)
+                    fill = accent_color if word.casefold() in marked else color
+                    draw.text((x, y), word, font=font, fill=fill, anchor=anchor)
+                    if word and accented:
+                        runs.append((draw.textbbox((x, y), word, font=font, anchor=anchor), fill))
                     x += draw.textlength(word + (" " if i < len(words) - 1 else ""), font=font)
             else:
                 draw.text((x, y), line, font=font, fill=color, anchor=anchor)
+                runs.append((boxes[-1], color))
             y += step
         return y
 
@@ -556,6 +591,18 @@ def main(argv=None):
         at = split_edge(src, b, vertical=False)
         if at is not None:
             sys.exit(across.format("across", 100 * at / H, "height"))
+    # Words you can read (ported from a11-adgen, 26-11-2026): each run of one colour needs APCA Lc >= MIN_LC.
+    for b, fill in runs:
+        back = backdrop_colour(src, b)
+        if back is None:
+            continue
+        lc = apca_lc(fill, back)
+        if abs(lc) < MIN_LC:
+            light, dark = apca_lc((255, 255, 255), back), apca_lc((20, 20, 20), back)
+            name = a.color if fill == color else a.accent_color
+            sys.exit(f"the words are hard to read: {name} on the backdrop under them ({'%02X%02X%02X' % back}) gives APCA Lc {abs(lc):.0f}, under {MIN_LC}. "
+                     f"White words would give Lc {abs(light):.0f}, near-black words Lc {abs(dark):.0f}: set --color (or --accent-color) to a light or a dark kit colour "
+                     "(with the matching logo), or move the words onto a tone with more contrast")
     if a.footnote:
         foot(im, a, sub_path, color, bx0, bx0 + bw)
     if logo:

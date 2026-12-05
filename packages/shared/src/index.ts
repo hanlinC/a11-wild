@@ -878,6 +878,9 @@ export type ImageKind =
   | "grade"
   | "relight"
   | "box_print"
+  | "exposure"
+  | "shape_fix"
+  | "label_transfer"
   /** The pack photo padded to 4:5, and the open pack built from the model's edit of it. */
   | "pack_pad"
   | "pack_open";
@@ -995,6 +998,9 @@ export type PixelTool =
   | "cap_check"
   | "pick_check"
   | "photo_finish"
+  | "photo_exposure"
+  | "shape_fix"
+  | "label_transfer"
   | "food_crop"
   | "headline"
   | "logo_set"

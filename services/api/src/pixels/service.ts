@@ -172,6 +172,10 @@ export class PixelService {
     const packName = input.pack ?? planPack ?? (firstPack ? "pack-1" : undefined);
     const pack = packName ? photoNamed(product, packName) : undefined;
     if (input.pack && pack?.kind !== "pack") throw new Refusal(`This product has no pack photo named ${input.pack}.`);
+    // A v2 ad for a packaged product always heroes at least one saved pack-* photo (never a standalone prop/partner item).
+    if (batch.kind === "v2" && firstPack && planProducts.length > 0 && !planProducts.some((entry) => !entry.photo || photoNamed(product, entry.photo)?.kind === "pack")) {
+      throw new Refusal("Every v2 skeleton for a packaged product must include at least one saved pack-* photo of the saved product, never a prop or partner item alone.");
+    }
     // A product with no pack (a cake, a dish) is still built from real photos: each item of the plan names one.
     const named = (input.placement.plan as { products?: { photo?: string }[] } | undefined)?.products?.every((entry) => entry.photo);
     if (!pack && !named) {
@@ -509,6 +513,47 @@ export class PixelService {
   async boxPrint(input: { batchId: string; imageId: string; face: number[]; blocks: Record<string, unknown>[] }): Promise<PixelView> {
     const image = await this.rendered(input.batchId, input.imageId);
     return this.repair("box_print", "box_print", input.batchId, image, { face: input.face, blocks: input.blocks, packKey: await this.packKey(input.batchId) });
+  }
+
+  async exposure(input: { batchId: string; imageId: string; gain?: number; shoulder?: number; measure?: number[]; refImageId?: string; refBox?: number[] }): Promise<PixelView> {
+    const image = await this.rendered(input.batchId, input.imageId);
+    if (input.measure !== undefined) {
+      if (!input.refImageId || !input.refBox) throw new Refusal("Measuring exposure against a draft needs refImageId and refBox.");
+      const ref = await this.rendered(input.batchId, input.refImageId);
+      return this.start(
+        "photo_exposure",
+        input.batchId,
+        { renderKey: image.key, refKey: ref.key, measure: input.measure, refBox: input.refBox },
+        { imageId: image.id },
+      );
+    }
+    if (input.gain === undefined) throw new Refusal("Give gain to adjust whole-picture exposure, or measure + refImageId + refBox to compare brightness.");
+    return this.repair("photo_exposure", "exposure", input.batchId, image, {
+      gain: input.gain,
+      ...(input.shoulder !== undefined ? { shoulder: input.shoulder } : {}),
+    });
+  }
+
+  async shapeFix(input: { batchId: string; imageId: string; body: string; at: number[]; packAt: number[]; photo?: string; pack?: number; item?: number; capH?: number; tolerance?: number; maxChange?: number }): Promise<PixelView> {
+    const image = await this.rendered(input.batchId, input.imageId);
+    const { batchId: _batchId, imageId: _imageId, photo, pack, item, ...rest } = input;
+    const reference = await this.packRef(input.batchId, image, {
+      ...(pack !== undefined ? { pack } : {}),
+      ...(photo !== undefined ? { photo } : {}),
+      ...(item !== undefined ? { item } : {}),
+    });
+    return this.repair("shape_fix", "shape_fix", input.batchId, image, { ...rest, packKey: reference.packKey });
+  }
+
+  async labelTransfer(input: { batchId: string; imageId: string; body: string; at: number[]; packAt: number[]; photo?: string; pack?: number; item?: number; inset?: number[]; minScore?: number; lightPrint?: boolean }): Promise<PixelView> {
+    const image = await this.rendered(input.batchId, input.imageId);
+    const { batchId: _batchId, imageId: _imageId, photo, pack, item, ...rest } = input;
+    const reference = await this.packRef(input.batchId, image, {
+      ...(pack !== undefined ? { pack } : {}),
+      ...(photo !== undefined ? { photo } : {}),
+      ...(item !== undefined ? { item } : {}),
+    });
+    return this.repair("label_transfer", "label_transfer", input.batchId, image, { ...rest, packKey: reference.packKey });
   }
 
   /**
