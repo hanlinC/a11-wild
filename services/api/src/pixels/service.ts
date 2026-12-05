@@ -537,9 +537,9 @@ export class PixelService {
   async shapeFix(input: { batchId: string; imageId: string; body: string; at: number[]; packAt: number[]; photo?: string; pack?: number; item?: number; capH?: number; tolerance?: number; maxChange?: number }): Promise<PixelView> {
     const image = await this.rendered(input.batchId, input.imageId);
     const { batchId: _batchId, imageId: _imageId, photo, pack, item, ...rest } = input;
+    const selectedPhoto = photo ?? (pack !== undefined ? `pack-${pack}` : undefined);
     const reference = await this.packRef(input.batchId, image, {
-      ...(pack !== undefined ? { pack } : {}),
-      ...(photo !== undefined ? { photo } : {}),
+      ...(selectedPhoto !== undefined ? { photo: selectedPhoto } : {}),
       ...(item !== undefined ? { item } : {}),
     });
     return this.repair("shape_fix", "shape_fix", input.batchId, image, { ...rest, packKey: reference.packKey });
@@ -548,9 +548,9 @@ export class PixelService {
   async labelTransfer(input: { batchId: string; imageId: string; body: string; at: number[]; packAt: number[]; photo?: string; pack?: number; item?: number; inset?: number[]; minScore?: number; lightPrint?: boolean }): Promise<PixelView> {
     const image = await this.rendered(input.batchId, input.imageId);
     const { batchId: _batchId, imageId: _imageId, photo, pack, item, ...rest } = input;
+    const selectedPhoto = photo ?? (pack !== undefined ? `pack-${pack}` : undefined);
     const reference = await this.packRef(input.batchId, image, {
-      ...(pack !== undefined ? { pack } : {}),
-      ...(photo !== undefined ? { photo } : {}),
+      ...(selectedPhoto !== undefined ? { photo: selectedPhoto } : {}),
       ...(item !== undefined ? { item } : {}),
     });
     return this.repair("label_transfer", "label_transfer", input.batchId, image, { ...rest, packKey: reference.packKey });
