@@ -24,7 +24,7 @@ import { type JobStore, jobView, type StoredJob } from "./store.js";
 const JOB_MINUTES = 10;
 const RESULT_BYTES = 20_000;
 const RENDERED: ImageKind[] = ["draft", "final", ...REPAIR_KINDS];
-const SKELETON_STATES = ["ideas", "judged", "worded", "directed", "priced", "waiting_spend", "drafting"];
+const SKELETON_STATES = ["ideas", "judged", "worded", "directed", "priced", "waiting_spend", "drafting", "picked", "finals"];
 const cutoutEdges = (cutout?: Record<string, unknown>) =>
   typeof cutout?.edges === "string" ? cutout.edges : "top,bottom,left,right";
 const effectiveCutout = (cutout?: Record<string, unknown>) => ({
@@ -606,7 +606,7 @@ export class PixelService {
     } else {
       throw new Refusal(
         "lock_measure needs maskImageId, or both blackImageId and whiteImageId " +
-          "(call skeleton twice with the same plan using bg='000000' and bg='FFFFFF' for an exact matte; free)."
+          "(call skeleton twice with the same product placement, omitting surface/props, using bg='000000' and bg='FFFFFF' for an exact product matte; free)."
       );
     }
     return this.start("lock_measure", input.batchId, payload, { imageId: render.id });
