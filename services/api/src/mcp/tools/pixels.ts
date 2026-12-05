@@ -450,21 +450,23 @@ export function pixelTools({ pixels }: { pixels: PixelService }): ToolDefinition
         batchId: id,
         imageId,
         lockImageId: id.describe("The product-lock skeleton image ID the render was made from."),
-        maskImageId: id.optional().describe("Grey PNG mask image ID (white = product). Omit if using blackImageId + whiteImageId."),
+        maskImageId: id.optional().describe("Grey PNG mask image ID (white = product). Omit to auto-derive from the lock skeleton's plain backdrop."),
         blackImageId: id.optional().describe("Same skeleton plan on #000000 backdrop (paired with whiteImageId)."),
         whiteImageId: id.optional().describe("Same skeleton plan on #FFFFFF backdrop (paired with blackImageId)."),
+        bg: colour.optional().describe("Optional skeleton backdrop hex colour (RRGGBB) when auto-deriving the mask from lockImageId."),
         tol: z.number().gt(0).lt(0.2).optional().describe("Max relative width/height drift (default 0.01 = 1%)."),
         band: z.number().min(0.05).max(0.5).optional().describe("Edge-matching band share (default 0.15)."),
         search: z.number().min(0.01).max(0.2).optional().describe("Max side shift search share (default 0.06)."),
       },
       writes: true,
       needsRules: true,
-      handler: ({ maskImageId, blackImageId, whiteImageId, tol, band, search, ...input }) =>
+      handler: ({ maskImageId, blackImageId, whiteImageId, bg, tol, band, search, ...input }) =>
         pixels.lockMeasure({
           ...input,
           ...(maskImageId !== undefined ? { maskImageId } : {}),
           ...(blackImageId !== undefined ? { blackImageId } : {}),
           ...(whiteImageId !== undefined ? { whiteImageId } : {}),
+          ...(bg !== undefined ? { bg } : {}),
           ...(tol !== undefined ? { tol } : {}),
           ...(band !== undefined ? { band } : {}),
           ...(search !== undefined ? { search } : {}),
@@ -502,16 +504,19 @@ export function pixelTools({ pixels }: { pixels: PixelService }): ToolDefinition
       input: {
         batchId: id,
         imageId,
-        faceImageId: id.describe("Grey PNG mask image ID of the pack face (white = pack face)."),
+        faceImageId: id.optional().describe("Grey PNG mask image ID of the pack face (white = pack face)."),
+        faceBox: box.optional().describe("X0,Y0,X1,Y1 rectangle of the pack face in pixels (alternative to faceImageId)."),
         mode: z.enum(["poly", "blocks"]).describe("'poly' cleans the whole face except keeps; 'blocks' cleans named text boxes."),
         boxes: z.array(box).max(12).optional().describe("blocks mode: X0,Y0,X1,Y1 round each text block."),
         keeps: z.array(box).max(12).optional().describe("poly mode: X0,Y0,X1,Y1 areas to leave untouched."),
       },
       writes: true,
       needsRules: true,
-      handler: ({ boxes, keeps, ...input }) =>
+      handler: ({ faceImageId, faceBox, boxes, keeps, ...input }) =>
         pixels.paperClean({
           ...input,
+          ...(faceImageId !== undefined ? { faceImageId } : {}),
+          ...(faceBox !== undefined ? { faceBox } : {}),
           ...(boxes !== undefined ? { boxes } : {}),
           ...(keeps !== undefined ? { keeps } : {}),
         }),
@@ -542,7 +547,8 @@ export function pixelTools({ pixels }: { pixels: PixelService }): ToolDefinition
         "Keeps a real base photo intact and blends only approved changed regions (boxes or ellipses) from a render with alignment and feathering. Free. Ported from a11-adgen patch_merge.py.",
       input: {
         batchId: id,
-        baseImageId: id.describe("The base photo image ID to preserve outside the patches."),
+        baseImageId: id.optional().describe("Batch image ID (skeleton, draft, final, or repair) to preserve outside the patches."),
+        basePhoto: photoName.optional().describe('Saved product photo name (e.g. "pack-1", "prop-1") to preserve outside the patches.'),
         renderImageId: id.describe("The render image ID to take changed patches from."),
         boxes: z.array(box).max(12).optional().describe("X0,Y0,X1,Y1 rectangular areas to take from renderImageId."),
         ellipses: z.array(box).max(12).optional().describe("X0,Y0,X1,Y1 oval areas to take from renderImageId."),
@@ -552,9 +558,11 @@ export function pixelTools({ pixels }: { pixels: PixelService }): ToolDefinition
       },
       writes: true,
       needsRules: true,
-      handler: ({ boxes, ellipses, feather, search, maxDiff, ...input }) =>
+      handler: ({ baseImageId, basePhoto, boxes, ellipses, feather, search, maxDiff, ...input }) =>
         pixels.patchMerge({
           ...input,
+          ...(baseImageId !== undefined ? { baseImageId } : {}),
+          ...(basePhoto !== undefined ? { basePhoto } : {}),
           ...(boxes !== undefined ? { boxes } : {}),
           ...(ellipses !== undefined ? { ellipses } : {}),
           ...(feather !== undefined ? { feather } : {}),

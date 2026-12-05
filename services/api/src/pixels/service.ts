@@ -587,13 +587,14 @@ export class PixelService {
     return this.repair("label_transfer", "label_transfer", input.batchId, image, { ...rest, packKey: reference.packKey });
   }
 
-  async lockMeasure(input: { batchId: string; imageId: string; lockImageId: string; maskImageId?: string; blackImageId?: string; whiteImageId?: string; tol?: number; band?: number; search?: number }): Promise<PixelView> {
+  async lockMeasure(input: { batchId: string; imageId: string; lockImageId: string; maskImageId?: string; blackImageId?: string; whiteImageId?: string; bg?: string; tol?: number; band?: number; search?: number }): Promise<PixelView> {
     const { images } = this.deps;
     const render = await this.rendered(input.batchId, input.imageId);
     const lock = await images.get(input.batchId, input.lockImageId);
     const payload: Record<string, unknown> = {
       lockKey: lock.key,
       renderKey: render.key,
+      ...(input.bg !== undefined ? { bg: input.bg } : {}),
       ...(input.tol !== undefined ? { tol: input.tol } : {}),
       ...(input.band !== undefined ? { band: input.band } : {}),
       ...(input.search !== undefined ? { search: input.search } : {}),
@@ -603,8 +604,6 @@ export class PixelService {
     } else if (input.blackImageId && input.whiteImageId) {
       payload.blackKey = (await images.get(input.batchId, input.blackImageId)).key;
       payload.whiteKey = (await images.get(input.batchId, input.whiteImageId)).key;
-    } else {
-      throw new Refusal("lock_measure needs maskImageId, or both blackImageId and whiteImageId.");
     }
     return this.start("lock_measure", input.batchId, payload, { imageId: render.id });
   }
@@ -623,12 +622,13 @@ export class PixelService {
     });
   }
 
-  async paperClean(input: { batchId: string; imageId: string; faceImageId: string; mode: "poly" | "blocks"; boxes?: number[][]; keeps?: number[][] }): Promise<PixelView> {
+  async paperClean(input: { batchId: string; imageId: string; faceImageId?: string; faceBox?: number[]; mode: "poly" | "blocks"; boxes?: number[][]; keeps?: number[][] }): Promise<PixelView> {
     const { images } = this.deps;
     const render = await this.rendered(input.batchId, input.imageId);
-    const face = await images.get(input.batchId, input.faceImageId);
+    if (!input.faceImageId && !input.faceBox) throw new Refusal("paper_clean needs faceBox [x0,y0,x1,y1] or faceImageId.");
     return this.repair("paper_clean", "paper_clean", input.batchId, render, {
-      faceKey: face.key,
+      ...(input.faceImageId ? { faceKey: (await images.get(input.batchId, input.faceImageId)).key } : {}),
+      ...(input.faceBox !== undefined ? { faceBox: input.faceBox } : {}),
       mode: input.mode,
       ...(input.boxes !== undefined ? { boxes: input.boxes } : {}),
       ...(input.keeps !== undefined ? { keeps: input.keeps } : {}),
@@ -647,11 +647,23 @@ export class PixelService {
     });
   }
 
-  async patchMerge(input: { batchId: string; baseImageId: string; renderImageId: string; boxes?: number[][]; ellipses?: number[][]; feather?: number; search?: number; maxDiff?: number }): Promise<PixelView> {
-    const base = await this.rendered(input.batchId, input.baseImageId);
+  async patchMerge(input: { batchId: string; baseImageId?: string; basePhoto?: string; renderImageId: string; boxes?: number[][]; ellipses?: number[][]; feather?: number; search?: number; maxDiff?: number }): Promise<PixelView> {
+    const { batches, brands, images } = this.deps;
     const render = await this.rendered(input.batchId, input.renderImageId);
+    let baseKey: string;
+    if (input.baseImageId) {
+      // Allow any batch image (skeleton, draft, final, or repair) as the preserved base photo.
+      baseKey = (await images.get(input.batchId, input.baseImageId)).key;
+    } else if (input.basePhoto) {
+      const product = await brands.product((await batches.get(input.batchId)).productId);
+      const chosen = photoNamed(product, input.basePhoto);
+      if (!chosen) throw new Refusal(`Product photo "${input.basePhoto}" was not found for patch_merge.`);
+      baseKey = chosen.key;
+    } else {
+      throw new Refusal("patch_merge needs baseImageId or basePhoto.");
+    }
     return this.repair("patch_merge", "patch_merge", input.batchId, render, {
-      baseKey: base.key,
+      baseKey,
       ...(input.boxes !== undefined ? { boxes: input.boxes } : {}),
       ...(input.ellipses !== undefined ? { ellipses: input.ellipses } : {}),
       ...(input.feather !== undefined ? { feather: input.feather } : {}),

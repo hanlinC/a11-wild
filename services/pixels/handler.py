@@ -745,7 +745,21 @@ def measure_lock(job):
     elif given.get("blackKey") is not None and given.get("whiteKey") is not None:
         argv += ["--black", job.fetch("blackKey"), "--white", job.fetch("whiteKey")]
     else:
-        raise Refused("lock_measure needs maskKey, or both blackKey and whiteKey.")
+        # Auto-derive the product mask directly from the lock skeleton's plain backdrop when no separate mask image exists.
+        with Image.open(lock, formats=FORMATS) as lim:
+            arr = np.asarray(lim.convert("RGB"), dtype=np.int16)
+        if given.get("bg") is not None:
+            hex_bg = colour(given["bg"], "bg")
+            bg_rgb = np.array([int(hex_bg[0:2], 16), int(hex_bg[2:4], 16), int(hex_bg[4:6], 16)], dtype=np.int16)
+        else:
+            corners = np.concatenate([arr[:12, :12].reshape(-1, 3), arr[:12, -12:].reshape(-1, 3), arr[-12:, :12].reshape(-1, 3), arr[-12:, -12:].reshape(-1, 3)], axis=0)
+            bg_rgb = np.median(corners, axis=0).astype(np.int16)
+        fg = (np.abs(arr - bg_rgb).max(axis=2) > 18).astype(np.uint8) * 255
+        if int((fg > 0).sum()) < 200:
+            raise Refused("lock_measure could not isolate the product from the lock skeleton; pass bg or maskKey.")
+        mask_path = os.path.join(job.folder, "auto_lock_mask.png")
+        Image.fromarray(fg, mode="L").save(mask_path)
+        argv += ["--mask", mask_path]
     if given.get("tol") is not None:
         argv += ["--tol", str(float(given["tol"]))]
     if given.get("band") is not None:
@@ -785,8 +799,21 @@ def patch_print(job):
 def clean_paper(job):
     """Removes grey clouds and ink halos from matte pack faces while keeping card texture (a11-adgen paper_clean.py)."""
     render = job.fetch("renderKey")
-    face = job.fetch("faceKey")
     given = job.input
+    if given.get("faceKey") is not None:
+        face = job.fetch("faceKey")
+    elif given.get("faceBox") is not None:
+        x0, y0, x1, y1 = [int(v) for v in numbers(given["faceBox"], 4, "faceBox").split(",")]
+        with Image.open(render, formats=FORMATS) as rim:
+            W, H = rim.size
+        if not (0 <= x0 < x1 <= W and 0 <= y0 < y1 <= H):
+            raise Refused(f"faceBox is outside the render ({W}x{H}).")
+        mask = np.zeros((H, W), dtype=np.uint8)
+        mask[y0:y1, x0:x1] = 255
+        face = os.path.join(job.folder, "face_box.png")
+        Image.fromarray(mask, mode="L").save(face)
+    else:
+        raise Refused("paper_clean needs faceKey or faceBox.")
     mode = given.get("mode")
     if mode not in ("poly", "blocks"):
         raise Refused("paper_clean mode must be 'poly' or 'blocks'.")
