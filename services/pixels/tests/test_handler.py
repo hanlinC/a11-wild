@@ -136,6 +136,32 @@ class Handler(unittest.TestCase):
         outside = self.job("pack_check", **args, around=[600, 600, 724, 1100])
         self.assertIn("box must lie inside the picture and hold the point", outside["error"])
 
+    def test_pack_check_refuses_full_width_tabletop_bleed_and_auto_bounds_skeleton_hint(self):
+        on_table = np.asarray(render(150, 450)).copy()
+        on_table[1100:1280, :] = (165, 130, 95)  # full-width tabletop beneath the pack
+        self.store.add("batches/b1/drafts/table.png", Image.fromarray(on_table))
+        args = dict(packKey="products/p/pack.png", renderKey="batches/b1/drafts/table.png", at=[512, 900], bg="E83C28")
+        # Without box or hint (e.g. non-skeleton v1/v3 ad), full-width tabletop bleed is refused rather than saving a bogus D11.
+        bleed = self.job("pack_check", **args)
+        self.assertFalse(bleed["ok"], bleed)
+        self.assertIn("bled across the full width", bleed["error"])
+        # With a skeleton hint (cx=0.5, base=1100/1280, height=450/1280), pack_check auto-crops at the exact base and passes cleanly.
+        hinted = self.job("pack_check", **args, hint={"cx": 0.5, "base": 1100 / 1280, "height": 450 / 1280})
+        self.assertTrue(hinted["ok"] and hinted["passed"], hinted)
+        # On a plain stage (no tabletop bleed), a pack stretched below its planned base is NOT clipped by the hint and still fails.
+        stretched = render(150, 490)
+        self.store.add("batches/b1/drafts/stretched.png", stretched)
+        stretched_res = self.job("pack_check", packKey="products/p/pack.png", renderKey="batches/b1/drafts/stretched.png", at=[512, 900], bg="E83C28", hint={"cx": 0.5, "base": 1100 / 1280, "height": 450 / 1280})
+        self.assertTrue(stretched_res["ok"] and not stretched_res["passed"], stretched_res)
+        # Tight explicit box with small top margin (8px < 3%*1280/2) does not inflate pack height to the crop edge.
+        tight = self.job("pack_check", **args, around=[400, 642, 624, 1100])
+        self.assertTrue(tight["ok"] and tight["passed"], tight)
+        banded = on_table.copy()
+        banded[860:890, :] = (232, 60, 40)  # 30px stage-coloured band (< 3% of 1280 = 38px)
+        self.store.add("batches/b1/drafts/banded_table.png", Image.fromarray(banded))
+        banded_res = self.job("pack_check", packKey="products/p/pack.png", renderKey="batches/b1/drafts/banded_table.png", at=[512, 950], bg="E83C28", hint={"cx": 0.5, "base": 1100 / 1280, "height": 450 / 1280})
+        self.assertTrue(banded_res["ok"] and banded_res["passed"], banded_res)
+
     def test_pack_check_respects_pack_box_on_opaque_square_packshot(self):
         # 1. Tall pack inside a square photo with opaque coloured fill inside a light border (measures 1.000 without box).
         square = Image.new("RGB", (400, 400), (255, 255, 255))

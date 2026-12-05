@@ -321,14 +321,38 @@ def _box_mask(mask_path, box_str, out_path):
         return out_path
 
 
+def _hint_base_y(hint, height, at_y):
+    """Return the skeleton's planned pack base row (`base * height`) when valid and strictly below `at_y`.
+
+    Used only as a fallback when an uncropped check hits a full-width tabletop bleed-in, cropping
+    strictly at the base (zero extra tabletop rows, and no top/side clipping).
+    """
+    if not isinstance(hint, dict):
+        return None
+    base = hint.get("base")
+    if not isinstance(base, (int, float)) or isinstance(base, bool):
+        return None
+    if not (0.05 <= base < 1.0):
+        return None
+    y1 = int(round(base * height))
+    if not (at_y < y1 < height and y1 >= 16):
+        return None
+    return y1
+
+
 def check_pack(job):
     _, mask, box = job.pack()
     if job.input.get("box") is not None:
         mask = _box_mask(mask, box, os.path.join(job.folder, "pack_mask_box.png"))
     render = job.fetch("renderKey")
-    four_by_five(render, "The render")
+    full_w, full_h = four_by_five(render, "The render")
     at = numbers(job.input.get("at"), 2, "at")
-    if job.input.get("around") is not None:
+    sideways = bool(job.input.get("sideways"))
+    tilted = bool(job.input.get("tilted"))
+    bg = colour(job.input.get("bg"), "bg")
+    tol = repr(float(job.input.get("tolerance", 0.02)))
+    explicit_around = job.input.get("around") is not None
+    if explicit_around:
         # A pack that stands on something: measure inside a box that ends at its base, so the thing below is not taken as pack.
         x0, y0, x1, y1 = (int(v) for v in numbers(job.input["around"], 4, "box").split(","))
         x, y = (int(v) for v in at.split(","))
@@ -338,13 +362,29 @@ def check_pack(job):
             render = os.path.join(job.folder, "boxed.png")
             picture.convert("RGB").crop((x0, y0, x1, y1)).save(render)
         at = f"{x - x0},{y - y0}"
-    argv = ["--render", render, "--at", at, "--bg", colour(job.input.get("bg"), "bg"), "--packshot", mask]
-    argv += ["--tolerance", repr(float(job.input.get("tolerance", 0.02)))]
-    if job.input.get("sideways"):
-        argv.append("--sideways")
-    if job.input.get("tilted"):
-        argv.append("--tilted")
-    return measured(*run(pack_check.main, argv))
+
+    def build_argv(render_path, at_str):
+        argv = ["--render", render_path, "--at", at_str, "--bg", bg, "--packshot", mask]
+        argv += ["--tolerance", tol, "--full-width", str(full_w), "--full-height", str(full_h)]
+        if sideways:
+            argv.append("--sideways")
+        if tilted:
+            argv.append("--tilted")
+        return argv
+
+    try:
+        return measured(*run(pack_check.main, build_argv(render, at)))
+    except Refused as err:
+        if explicit_around or tilted or "bled across the full width" not in str(err):
+            raise
+        _, at_y = (int(v) for v in at.split(","))
+        y1 = _hint_base_y(job.input.get("hint"), full_h, at_y)
+        if y1 is None:
+            raise
+        boxed = os.path.join(job.folder, "boxed_base.png")
+        with Image.open(render) as picture:
+            picture.convert("RGB").crop((0, 0, full_w, y1)).save(boxed)
+        return measured(*run(pack_check.main, build_argv(boxed, at)))
 
 
 def check_cap(job):

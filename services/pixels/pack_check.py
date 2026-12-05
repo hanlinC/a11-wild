@@ -57,12 +57,15 @@ def stage_mask(rgb, bg):
     return (dh < 0.045) & (s > 0.45 * s0) & (mx > 0.2 * v0)
 
 
-def close_bands(mask):
+def close_bands(mask, full_height=0):
     """Bridge thin bands of stage colour inside the pack (a yellow print line from edge to edge), so the pack stays one
-    region: a vertical closing about 3% of the picture high. A gap that tall between the pack and the stage stays open.
+    region: a vertical closing about 3% of the full picture high. A gap that tall between the pack and the stage stays open.
     A thicker band still splits the pack: the printed pixel height then is too small, so check it against the picture."""
-    k = max(3, int(round(mask.shape[0] * 0.03)) | 1)
-    return cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((k, 1), np.uint8)).astype(bool)
+    ref_h = full_height if full_height > 0 else mask.shape[0]
+    k = max(3, int(round(ref_h * 0.03)) | 1)
+    padded = np.pad(mask.astype(np.uint8), ((k, k), (0, 0)), constant_values=0)
+    closed = cv2.morphologyEx(padded, cv2.MORPH_CLOSE, np.ones((k, 1), np.uint8))
+    return closed[k:-k, :].astype(bool)
 
 
 def region(mask, x, y):
@@ -122,13 +125,23 @@ def main(argv=None):
     ap.add_argument("--sideways", action="store_true", help="the pack lies on its side (product_lock.py turn): turn the packshot too")
     ap.add_argument("--tilted", action="store_true", help="the pack is turned in the plane (it lies on the stage at an angle): turn it upright before the measure")
     ap.add_argument("--tolerance", type=float, default=0.02)
+    ap.add_argument("--full-width", type=int, default=0, help="uncropped render width in pixels, used to catch tabletop bleed-ins")
+    ap.add_argument("--full-height", type=int, default=0, help="uncropped render height in pixels, used to keep close_bands consistent when cropped")
     a = ap.parse_args(argv)
     try:
         x, y = (int(v) for v in a.at.split(","))
     except ValueError:
         sys.exit("--at needs X,Y in whole pixels")
     rgb = np.asarray(Image.open(a.render).convert("RGB"))
-    pack = region(close_bands(~stage_mask(rgb, hex_rgb(a.bg))), x, y)
+    pack = region(close_bands(~stage_mask(rgb, hex_rgb(a.bg)), a.full_height), x, y)
+    h_img, w_img = pack.shape
+    full_w = a.full_width if a.full_width > 0 else w_img
+    cols = np.flatnonzero(pack.any(0))
+    span_w = int(cols[-1] - cols[0] + 1) if len(cols) else 0
+    touches_lr = bool(pack[:, 0].any() and pack[:, -1].any())
+    touches_bot = bool(pack[-1, :].any())
+    if (touches_lr and w_img >= 0.90 * full_w) or (touches_bot and span_w >= 0.92 * full_w):
+        sys.exit("measured region bled across the full width of the picture (a tabletop or surface was merged with the pack); pass a tight box [x0, y0, x1, y1] round the pack ending at its base")
     shot = Image.open(a.packshot)
     # A grey mask (as product_lock.py --alpha) is the alpha itself; any other file must carry its own transparency.
     alpha = np.asarray(shot if shot.mode == "L" else shot.convert("RGBA").getchannel("A"))
