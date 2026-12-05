@@ -57,7 +57,8 @@ export function Candidates({ id, brand, candidates, done }: { id: string; brand:
     </form>
   );
 
-  const altOf = (draft: OutreachCandidate) => `Draft ${draft.number} of "${draft.headline ?? draft.title}" for ${brand}`;
+  const plainHeadline = (value: string) => value.replace(/\s*\|\s*/g, " ");
+  const altOf = (draft: OutreachCandidate) => `Draft ${draft.number} of "${plainHeadline(draft.headline ?? draft.title)}" for ${brand}`;
   /** Each thing the checks found in a draft. An answer saved before the list was sent holds them in one line. */
   const found = (draft: OutreachCandidate) => draft.findings ?? (draft.warning ? [draft.warning] : []);
   const isMine = (draft: OutreachCandidate) => candidates.picked?.imageId === draft.imageId;
@@ -115,7 +116,7 @@ export function Candidates({ id, brand, candidates, done }: { id: string; brand:
         return (
           <Card key={first.ideaId} className="grid gap-4">
             <div>
-              <h3 className="text-body font-medium">{first.headline ?? first.title}</h3>
+              <h3 className="text-body font-medium">{plainHeadline(first.headline ?? first.title)}</h3>
               {first.subline ? <p className="text-body text-muted-foreground">{first.subline}</p> : null}
             </div>
             <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">{drafts.map(draftCard)}</ul>

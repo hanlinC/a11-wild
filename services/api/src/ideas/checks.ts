@@ -114,6 +114,10 @@ function wordedFaults(name: string, idea: IdeaInput, byId: Map<string, Fact>, ph
   if (!idea.shows || idea.shows.length === 0) faults.push(`${name} names no real photo in shows. Name the photo of each brand item and prop the picture shows.`);
   const missing = (idea.shows ?? []).filter((photo) => !photoNames.includes(photo));
   if (missing.length > 0) faults.push(`${name} shows ${missing.join(", ")}, and this product has no such photo. Its photos: ${photoNames.join(", ") || "none"}.`);
+  const hasPackPhoto = photoNames.some((photo) => photo.startsWith("pack-"));
+  if (hasPackPhoto && (idea.shows ?? []).length > 0 && !(idea.shows ?? []).some((photo) => photo.startsWith("pack-"))) {
+    faults.push(`${name} shows no pack photo of the saved product (${(idea.shows ?? []).join(", ")}). Every v2 ad for a packaged product must hero at least one saved pack photo, never a prop or partner item alone.`);
+  }
   return faults;
 }
 

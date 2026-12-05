@@ -6,7 +6,7 @@ import type { BatchKind } from "@a11-wild/shared";
  * Change the text only with the owner's say, add a line to docs/decisions.md,
  * and raise RULES_VERSION so that every client reads the rules again.
  */
-export const RULES_VERSION = "2026-12-05.1";
+export const RULES_VERSION = "2026-12-05.2";
 
 /** `main` runs the batch. `writer` writes the ideas and the words. `art_director` makes and checks the pictures. `critic` judges blind. */
 export const RULE_ROLES = ["main", "writer", "art_director", "critic"] as const;
@@ -187,7 +187,7 @@ export const HOUSE_RULES: readonly HouseRule[] = [
     id: "v2-craft",
     roles: ALL,
     kinds: ["v2"],
-    text: "Engine v2 applies the Option B test to every idea and draft: (1) one idea where the picture and headline carry one point together; (2) a buyer's own truth or feeling in plain conversational Singapore English — never a dry product spec, shipping-rate fact, or fragment list ('49 SGD. 19 SGD SHIPPING.'); (3) calm staging with one focal product and five elements or fewer; (4) real product pixels and real food photos. Give each of the three funnel stages (tof, mof, bof) its own distinct look (backdrop, light, camera — e.g. warm studio, brand colour block, real surface, honest phone photo, top-down). In every skeleton plan, lock true pack dimensions and include real-scale cues (counter edge, tiles) via shapes when scale matters. For flat printed faces facing the camera, run product_reprint when small print smears. Run photo_finish on every v2 draft (after any repair and before type_set) so drafts look photographed by a real camera before the owner judges them.",
+    text: "Engine v2 applies the Option B test to every idea and draft: (1) one idea where the picture and headline carry one point together; (2) a buyer's own truth or feeling in plain conversational Singapore English — never a dry product spec, shipping-rate fact, or fragment list ('49 SGD. 19 SGD SHIPPING.'); (3) calm staging with one focal product and five elements or fewer; (4) real product pixels and real food photos. Every v2 ad for a packaged product must hero a saved pack-* photo of the saved product — never a standalone prop or partner-branded item without the hero product. Give each of the three funnel stages (tof, mof, bof) its own distinct look (backdrop, light, camera — e.g. warm studio, brand colour block, real surface, honest phone photo, top-down). Across the three drafts of one idea, genuinely vary camera angle, crop, scale and staging — never repeat the same centred packshot pose on three table textures — while keeping logoWidth, logoTop and headline size consistent across the trio. In every skeleton plan, lock true pack dimensions and include real-scale cues (counter edge, tiles) via shapes when scale matters. For flat printed faces facing the camera, run product_reprint when small print smears. Run photo_finish on every v2 draft (after any repair and before type_set) so drafts look photographed by a real camera before the owner judges them.",
   },
   {
     id: "v3-finals",
