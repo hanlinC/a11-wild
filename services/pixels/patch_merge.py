@@ -21,7 +21,7 @@ import argparse
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 FORMATS = ["JPEG", "PNG", "WEBP"]
 
@@ -117,8 +117,8 @@ def main(argv=None):
         sys.exit("--search must be from 0 to 40 px")
     if not (0 <= a.feather <= 60):
         sys.exit("--feather must be from 0 to 60 px")
-    base_im = Image.open(a.base, formats=FORMATS).convert("RGB")
-    rend_im = Image.open(a.render, formats=FORMATS).convert("RGB")
+    base_im = ImageOps.exif_transpose(Image.open(a.base, formats=FORMATS)).convert("RGB")
+    rend_im = ImageOps.exif_transpose(Image.open(a.render, formats=FORMATS)).convert("RGB")
     W, H = base_im.size
     if abs(rend_im.width / rend_im.height - W / H) > 0.01 * (W / H):
         sys.exit(f"the render ({rend_im.width}x{rend_im.height}) does not have the shape of --base ({W}x{H})")
