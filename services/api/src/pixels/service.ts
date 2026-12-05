@@ -24,7 +24,7 @@ import { type JobStore, jobView, type StoredJob } from "./store.js";
 const JOB_MINUTES = 10;
 const RESULT_BYTES = 20_000;
 const RENDERED: ImageKind[] = ["draft", "final", ...REPAIR_KINDS];
-const SKELETON_STATES = ["ideas", "judged", "worded", "directed", "priced", "waiting_spend", "drafting"];
+const SKELETON_STATES = ["ideas", "judged", "worded", "directed", "priced", "waiting_spend", "drafting", "picked", "finals"];
 const cutoutEdges = (cutout?: Record<string, unknown>) =>
   typeof cutout?.edges === "string" ? cutout.edges : "top,bottom,left,right";
 const effectiveCutout = (cutout?: Record<string, unknown>) => ({
@@ -585,6 +585,116 @@ export class PixelService {
       ...(item !== undefined ? { item } : {}),
     });
     return this.repair("label_transfer", "label_transfer", input.batchId, image, { ...rest, packKey: reference.packKey });
+  }
+
+  async lockMeasure(input: { batchId: string; imageId: string; lockImageId: string; maskImageId?: string; blackImageId?: string; whiteImageId?: string; tol?: number; band?: number; search?: number }): Promise<PixelView> {
+    const { images } = this.deps;
+    const render = await this.rendered(input.batchId, input.imageId);
+    const lock = await images.get(input.batchId, input.lockImageId);
+    const payload: Record<string, unknown> = {
+      lockKey: lock.key,
+      renderKey: render.key,
+      ...(input.tol !== undefined ? { tol: input.tol } : {}),
+      ...(input.band !== undefined ? { band: input.band } : {}),
+      ...(input.search !== undefined ? { search: input.search } : {}),
+    };
+    if (input.maskImageId) {
+      payload.maskKey = (await images.get(input.batchId, input.maskImageId)).key;
+    } else if (input.blackImageId && input.whiteImageId) {
+      payload.blackKey = (await images.get(input.batchId, input.blackImageId)).key;
+      payload.whiteKey = (await images.get(input.batchId, input.whiteImageId)).key;
+    } else {
+      throw new Refusal(
+        "lock_measure needs maskImageId, or both blackImageId and whiteImageId " +
+          "(call skeleton twice with the same product placement, omitting surface/props, using bg='000000' and bg='FFFFFF' for an exact product matte; free)."
+      );
+    }
+    return this.start("lock_measure", input.batchId, payload, { imageId: render.id });
+  }
+
+  async printPatch(input: { batchId: string; imageId: string; skeletonImageId: string; mode: "disc" | "ink"; box?: number[]; maskImageId?: string; occluderImageId?: string; search?: number }): Promise<PixelView> {
+    const { images } = this.deps;
+    const render = await this.rendered(input.batchId, input.imageId);
+    const skeleton = await images.get(input.batchId, input.skeletonImageId);
+    return this.repair("print_patch", "print_patch", input.batchId, render, {
+      skeletonKey: skeleton.key,
+      mode: input.mode,
+      ...(input.box !== undefined ? { box: input.box } : {}),
+      ...(input.maskImageId ? { maskKey: (await images.get(input.batchId, input.maskImageId)).key } : {}),
+      ...(input.occluderImageId ? { occluderKey: (await images.get(input.batchId, input.occluderImageId)).key } : {}),
+      ...(input.search !== undefined ? { search: input.search } : {}),
+    });
+  }
+
+  async paperClean(input: { batchId: string; imageId: string; faceImageId?: string; faceBox?: number[]; mode: "poly" | "blocks"; boxes?: number[][]; keeps?: number[][] }): Promise<PixelView> {
+    const { images } = this.deps;
+    const render = await this.rendered(input.batchId, input.imageId);
+    if (!input.faceImageId && !input.faceBox) throw new Refusal("paper_clean needs faceBox [x0,y0,x1,y1] or faceImageId.");
+    return this.repair("paper_clean", "paper_clean", input.batchId, render, {
+      ...(input.faceImageId ? { faceKey: (await images.get(input.batchId, input.faceImageId)).key } : {}),
+      ...(input.faceBox !== undefined ? { faceBox: input.faceBox } : {}),
+      mode: input.mode,
+      ...(input.boxes !== undefined ? { boxes: input.boxes } : {}),
+      ...(input.keeps !== undefined ? { keeps: input.keeps } : {}),
+    });
+  }
+
+  async detailMerge(input: { batchId: string; draftImageId: string; finalImageId: string; sigma?: number; draftOnlyImageId?: string }): Promise<PixelView> {
+    const { images } = this.deps;
+    const draft = await this.rendered(input.batchId, input.draftImageId);
+    const final = await this.rendered(input.batchId, input.finalImageId);
+    return this.repair("detail_merge", "detail_merge", input.batchId, final, {
+      draftKey: draft.key,
+      finalKey: final.key,
+      ...(input.sigma !== undefined ? { sigma: input.sigma } : {}),
+      ...(input.draftOnlyImageId ? { draftOnlyKey: (await images.get(input.batchId, input.draftOnlyImageId)).key } : {}),
+    });
+  }
+
+  async patchMerge(input: { batchId: string; baseImageId?: string; basePhoto?: string; renderImageId: string; boxes?: number[][]; ellipses?: number[][]; feather?: number; search?: number; maxDiff?: number }): Promise<PixelView> {
+    const { batches, brands, images } = this.deps;
+    const render = await this.rendered(input.batchId, input.renderImageId);
+    let baseKey: string;
+    if (input.baseImageId) {
+      // Allow any batch image (skeleton, draft, final, or repair) as the preserved base photo.
+      baseKey = (await images.get(input.batchId, input.baseImageId)).key;
+    } else if (input.basePhoto) {
+      const product = await brands.product((await batches.get(input.batchId)).productId);
+      const chosen = photoNamed(product, input.basePhoto);
+      if (!chosen) throw new Refusal(`Product photo "${input.basePhoto}" was not found for patch_merge.`);
+      baseKey = chosen.key;
+    } else {
+      throw new Refusal("patch_merge needs baseImageId or basePhoto.");
+    }
+    return this.repair("patch_merge", "patch_merge", input.batchId, render, {
+      baseKey,
+      ...(input.boxes !== undefined ? { boxes: input.boxes } : {}),
+      ...(input.ellipses !== undefined ? { ellipses: input.ellipses } : {}),
+      ...(input.feather !== undefined ? { feather: input.feather } : {}),
+      ...(input.search !== undefined ? { search: input.search } : {}),
+      ...(input.maxDiff !== undefined ? { maxDiff: input.maxDiff } : {}),
+    });
+  }
+
+  async toneMatch(input: { batchId: string; imageId: string; refPhoto?: string; refImageId?: string; refBox: number[]; maskImageId?: string; box?: number[]; hue?: number[] }): Promise<PixelView> {
+    const { batches, brands, images } = this.deps;
+    const render = await this.rendered(input.batchId, input.imageId);
+    let refKey: string;
+    if (input.refImageId) {
+      refKey = (await images.get(input.batchId, input.refImageId)).key;
+    } else {
+      const product = await brands.product((await batches.get(input.batchId)).productId);
+      const chosen = input.refPhoto ? photoNamed(product, input.refPhoto) : product.photos.find((p) => p.kind === "pack");
+      if (!chosen) throw new Refusal("tone_match needs a saved product photo (refPhoto) or batch image (refImageId).");
+      refKey = chosen.key;
+    }
+    return this.repair("tone_match", "tone_match", input.batchId, render, {
+      refKey,
+      refBox: input.refBox,
+      ...(input.maskImageId ? { maskKey: (await images.get(input.batchId, input.maskImageId)).key } : {}),
+      ...(input.box !== undefined ? { box: input.box } : {}),
+      ...(input.hue !== undefined ? { hue: input.hue } : {}),
+    });
   }
 
   /**

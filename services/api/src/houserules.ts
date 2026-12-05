@@ -6,7 +6,7 @@ import type { BatchKind } from "@a11-wild/shared";
  * Change the text only with the owner's say, add a line to docs/decisions.md,
  * and raise RULES_VERSION so that every client reads the rules again.
  */
-export const RULES_VERSION = "2026-12-05.4";
+export const RULES_VERSION = "2026-12-06.1";
 
 /** `main` runs the batch. `writer` writes the ideas and the words. `art_director` makes and checks the pictures. `critic` judges blind. */
 export const RULE_ROLES = ["main", "writer", "art_director", "critic"] as const;
@@ -275,7 +275,17 @@ export const HOUSE_RULES: readonly HouseRule[] = [
   {
     id: "measure-again",
     roles: MAKERS,
-    text: "Measure every draft and every final again: the shape against the pack photo (pack_check, 2%), the cap on the body centre within 1% (cap_check), and every printed word against the pack photo. On every final (and after any repair of a final), also run pick_check to verify it kept the picked draft's scene (<= 5% changed area, >= 0.85 correlation, D12); the studio adds its own repaint instruction to every final render so you do not need to rewrite the scene prompt. In a client batch, if a final fails pick_check, render it again from the picked draft, and if it still needs more than one repair, return to the draft stage with a simpler scene. In an outreach batch, a pick_check fail warns the owner beside the ad.",
+    text: "Measure every draft and every final again: the shape against the pack photo (pack_check, 2%), the four product sides against the lock skeleton (lock_measure, 1% width/height tolerance + base contact-shadow warning), the cap on the body centre within 1% (cap_check), and every printed word against the pack photo at full size. On every final (and after any repair of a final), also run pick_check to verify it kept the picked draft's scene (<= 5% changed area, >= 0.85 correlation, D12) and compare each product front's brightness against the picked draft (photo_exposure measure): a final front more than 5% darker than its draft gets whole-frame exposure gain or a new render before showing. In a client batch, if a final fails pick_check, render it again from the picked draft, and if it still needs more than one repair, return to the draft stage with a simpler scene. In an outreach batch, a pick_check fail warns the owner beside the ad.",
+  },
+  {
+    id: "golden-pixel-kit",
+    roles: MAKERS,
+    text: "Use the full golden pixel kit in code only for its exact job before photo_finish and type_set: lock_measure for 4-side geometry drift against the lock skeleton; shape_fix for 1–8% front-on aspect drift (refuse >8% and re-render); label_transfer for crisp front-on ink on glossy/rounded packs; print_patch (mode 'disc' for round badges/seals, mode 'ink' for small text blocks) to restore garbled small print from the skeleton without blurring the whole face; paper_clean (mode 'poly' in plain studio light, mode 'blocks' on light-patterned faces) to remove grey clouds and ink halos on matte card packs while preserving paper texture; detail_merge to keep the picked draft's exact light and colour while transferring fine detail from a high final; patch_merge to keep a real base photo intact and blend only approved changed boxes/ellipses; tone_match to align an in-use product or liquid's colour to the brand's own real photo; and photo_exposure for whole-frame exposure gain (never brighten a single face in code).",
+  },
+  {
+    id: "surface-and-separation",
+    roles: ALL,
+    text: "Know the product's surface (matte, satin, or glossy) from the brand's own photos before the first image and name it in every draft and final prompt. Keep two packs in one picture clearly separated so back-pack reprint never leaves a seam on a front pack. Check every prop's small parts (nose pads, hinges, screws) at full size for doubled or extra parts. Never place a model-drawn large prop (pot, kettle, jar) behind the hero pack — omit it or lock real photo pixels into the skeleton. On pastel or off-white walls, pass the sampled wall colour in photo_finish keep so it does not turn grey. Never move or resize a product in code where it casts a shadow near another object; re-render the scene instead. When the owner asks only to move a product for breathing space on a liked draft, keep his approved words (size, lines, place) exact. Before a full redo after every draft of a round is rejected, ask 3 to 5 short direction questions with defaults so 'u decide' is an answer.",
   },
   {
     id: "first-glance",

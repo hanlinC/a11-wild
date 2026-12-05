@@ -584,6 +584,100 @@ class Repairs(unittest.TestCase):
         self.assertTrue(checked["ok"], checked)
         self.assertTrue(checked["passed"], checked)
 
+    def test_lock_measure_passes_matching_and_refuses_drifted(self):
+        lock = np.full((640, 512, 3), (242, 238, 230), np.uint8)
+        lock[180:520, 140:370] = (180, 65, 45)
+        mask = np.zeros((640, 512), np.uint8)
+        mask[180:520, 140:370] = 255
+        self.store.add("batches/b1/skeletons/lock.png", Image.fromarray(lock))
+        self.store.add("batches/b1/skeletons/mask.png", Image.fromarray(mask))
+        self.store.add("batches/b1/drafts/same.png", Image.fromarray(lock))
+        ok = self.job(
+            "lock_measure",
+            lockKey="batches/b1/skeletons/lock.png",
+            maskKey="batches/b1/skeletons/mask.png",
+            renderKey="batches/b1/drafts/same.png",
+        )
+        self.assertTrue(ok["ok"], ok)
+        self.assertTrue(ok["passed"], ok)
+
+        drifted = np.full((640, 512, 3), (242, 238, 230), np.uint8)
+        drifted[180:520, 134:376] = (180, 65, 45)  # +5.2% wider, within default 6% search window
+        self.store.add("batches/b1/drafts/wide.png", Image.fromarray(drifted))
+        bad = self.job(
+            "lock_measure",
+            lockKey="batches/b1/skeletons/lock.png",
+            maskKey="batches/b1/skeletons/mask.png",
+            renderKey="batches/b1/drafts/wide.png",
+        )
+        self.assertFalse(bad["ok"], bad)
+        self.assertIn("changed size", bad["error"])
+
+    def test_detail_merge_and_patch_merge_and_tone_match(self):
+        base = np.full((640, 512, 3), (235, 225, 210), np.uint8)
+        base[200:460, 140:370] = (200, 110, 40)
+        self.store.add("batches/b1/drafts/base.png", Image.fromarray(base))
+        final = base.copy()
+        final[220:240, 160:350] = (180, 95, 35)
+        self.store.add("batches/b1/finals/hi.png", Image.fromarray(final))
+
+        dm = self.job("detail_merge", draftKey="batches/b1/drafts/base.png", finalKey="batches/b1/finals/hi.png", sigma=3.0)
+        self.assertTrue(dm["ok"], dm)
+        self.assertTrue(dm["imageKey"].startswith("batches/b1/"))
+
+        pm = self.job(
+            "patch_merge",
+            baseKey="batches/b1/drafts/base.png",
+            renderKey="batches/b1/finals/hi.png",
+            boxes=[[150, 210, 360, 250]],
+            feather=6,
+        )
+        self.assertTrue(pm["ok"], pm)
+        self.assertTrue(pm["imageKey"].startswith("batches/b1/"))
+
+        ref = np.full((300, 300, 3), (220, 130, 30), np.uint8)
+        self.store.add("products/p/ref.png", Image.fromarray(ref))
+        tm = self.job(
+            "tone_match",
+            renderKey="batches/b1/drafts/base.png",
+            refKey="products/p/ref.png",
+            refBox=[50, 50, 200, 200],
+            box=[140, 200, 370, 460],
+            hue=[5, 30],
+        )
+        self.assertTrue(tm["ok"], tm)
+        self.assertTrue(tm["imageKey"].startswith("batches/b1/"))
+
+    def test_print_patch_and_paper_clean(self):
+        skel = np.full((640, 512, 3), (240, 238, 232), np.uint8)
+        skel[120:520, 120:392] = (246, 244, 240)
+        skel[220:260, 180:330] = (30, 30, 30)  # crisp dark ink on pack face
+        rd = skel.copy()
+        rd[215:265, 175:335] = (140, 140, 140)  # smudged halo on render
+        face = np.zeros((640, 512), np.uint8)
+        face[120:520, 120:392] = 255
+        self.store.add("batches/b1/skeletons/sk.png", Image.fromarray(skel))
+        self.store.add("batches/b1/drafts/rd.png", Image.fromarray(rd))
+        self.store.add("batches/b1/skeletons/face.png", Image.fromarray(face))
+
+        pp = self.job(
+            "print_patch",
+            skeletonKey="batches/b1/skeletons/sk.png",
+            renderKey="batches/b1/drafts/rd.png",
+            mode="ink",
+            box=[170, 210, 340, 270],
+        )
+        self.assertTrue(pp["ok"], pp)
+
+        pc = self.job(
+            "paper_clean",
+            renderKey="batches/b1/drafts/rd.png",
+            faceKey="batches/b1/skeletons/face.png",
+            mode="blocks",
+            boxes=[[170, 210, 340, 270]],
+        )
+        self.assertTrue(pc["ok"], pc)
+
 
 if __name__ == "__main__":
     unittest.main()

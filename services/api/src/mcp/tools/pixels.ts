@@ -443,6 +443,158 @@ export function pixelTools({ pixels }: { pixels: PixelService }): ToolDefinition
         }),
     }),
     defineTool({
+      name: "lock_measure",
+      description:
+        "Measures a render's four product sides (left, right, top, base) against its product-lock skeleton and refuses geometry drift beyond tolerance (default 1%). Free. Ported from a11-adgen lock_measure.py.",
+      input: {
+        batchId: id,
+        imageId,
+        lockImageId: id.describe("The product-lock skeleton image ID the render was made from."),
+        maskImageId: id.optional().describe("Grey PNG mask image ID (white = product). Omit if using blackImageId + whiteImageId."),
+        blackImageId: id.optional().describe("Same product placement rendered with bg='000000' and surface/props omitted (paired with whiteImageId; call skeleton for free at draft or final stage)."),
+        whiteImageId: id.optional().describe("Same product placement rendered with bg='FFFFFF' and surface/props omitted (paired with blackImageId; call skeleton for free at draft or final stage)."),
+        tol: z.number().gt(0).lt(0.2).optional().describe("Max relative width/height drift (default 0.01 = 1%)."),
+        band: z.number().min(0.05).max(0.5).optional().describe("Edge-matching band share (default 0.15)."),
+        search: z.number().min(0.01).max(0.2).optional().describe("Max side shift search share (default 0.06)."),
+      },
+      writes: true,
+      needsRules: true,
+      handler: ({ maskImageId, blackImageId, whiteImageId, tol, band, search, ...input }) =>
+        pixels.lockMeasure({
+          ...input,
+          ...(maskImageId !== undefined ? { maskImageId } : {}),
+          ...(blackImageId !== undefined ? { blackImageId } : {}),
+          ...(whiteImageId !== undefined ? { whiteImageId } : {}),
+          ...(tol !== undefined ? { tol } : {}),
+          ...(band !== undefined ? { band } : {}),
+          ...(search !== undefined ? { search } : {}),
+        }),
+    }),
+    defineTool({
+      name: "print_patch",
+      description:
+        "Restores real small print, badges, or seals from the product-lock skeleton onto a rendered pack without replacing the whole face or losing scene light. Free. Ported from a11-adgen print_patch.py.",
+      input: {
+        batchId: id,
+        imageId,
+        skeletonImageId: id.describe("The product-lock skeleton image ID carrying the real print."),
+        mode: z.enum(["disc", "ink"]).describe("'disc' for round badges/seals; 'ink' for small text blocks."),
+        box: box.optional().describe("X0,Y0,X1,Y1 in pixels round the badge or text block."),
+        maskImageId: id.optional().describe("Optional grey PNG mask image ID for ink mode."),
+        occluderImageId: id.optional().describe("Optional grey PNG mask of foreground objects overlapping a disc badge."),
+        search: z.number().int().min(0).max(60).optional().describe("Pixel alignment search radius."),
+      },
+      writes: true,
+      needsRules: true,
+      handler: ({ box: region, maskImageId, occluderImageId, search, ...input }) =>
+        pixels.printPatch({
+          ...input,
+          ...(region !== undefined ? { box: region } : {}),
+          ...(maskImageId !== undefined ? { maskImageId } : {}),
+          ...(occluderImageId !== undefined ? { occluderImageId } : {}),
+          ...(search !== undefined ? { search } : {}),
+        }),
+    }),
+    defineTool({
+      name: "paper_clean",
+      description:
+        "Removes grey clouds and ink halos from matte card/paper pack faces while preserving broad scene lighting and fine paper grain. Free. Ported from a11-adgen paper_clean.py.",
+      input: {
+        batchId: id,
+        imageId,
+        faceImageId: id.optional().describe("Grey PNG mask image ID of the pack face (white = pack face)."),
+        faceBox: box.optional().describe("X0,Y0,X1,Y1 rectangle of the pack face in pixels (alternative to faceImageId)."),
+        mode: z.enum(["poly", "blocks"]).describe("'poly' cleans the whole face except keeps; 'blocks' cleans named text boxes."),
+        boxes: z.array(box).max(12).optional().describe("blocks mode: X0,Y0,X1,Y1 round each text block."),
+        keeps: z.array(box).max(12).optional().describe("poly mode: X0,Y0,X1,Y1 areas to leave untouched."),
+      },
+      writes: true,
+      needsRules: true,
+      handler: ({ faceImageId, faceBox, boxes, keeps, ...input }) =>
+        pixels.paperClean({
+          ...input,
+          ...(faceImageId !== undefined ? { faceImageId } : {}),
+          ...(faceBox !== undefined ? { faceBox } : {}),
+          ...(boxes !== undefined ? { boxes } : {}),
+          ...(keeps !== undefined ? { keeps } : {}),
+        }),
+    }),
+    defineTool({
+      name: "detail_merge",
+      description:
+        "Keeps the owner-picked draft's exact light, colour, and mood while transferring fine detail under sigma px from a high-resolution final. Free. Ported from a11-adgen detail_merge.py.",
+      input: {
+        batchId: id,
+        draftImageId: id.describe("The owner-picked draft image ID whose light and mood are kept."),
+        finalImageId: id.describe("The high-resolution final image ID whose fine detail is merged."),
+        sigma: z.number().min(0.5).max(20).optional().describe("Detail scale in pixels (default 3.0)."),
+        draftOnlyImageId: id.optional().describe("Optional grey PNG mask (white = take draft only)."),
+      },
+      writes: true,
+      needsRules: true,
+      handler: ({ sigma, draftOnlyImageId, ...input }) =>
+        pixels.detailMerge({
+          ...input,
+          ...(sigma !== undefined ? { sigma } : {}),
+          ...(draftOnlyImageId !== undefined ? { draftOnlyImageId } : {}),
+        }),
+    }),
+    defineTool({
+      name: "patch_merge",
+      description:
+        "Keeps a real base photo intact and blends only approved changed regions (boxes or ellipses) from a render with alignment and feathering. Free. Ported from a11-adgen patch_merge.py.",
+      input: {
+        batchId: id,
+        baseImageId: id.optional().describe("Batch image ID (skeleton, draft, final, or repair) to preserve outside the patches."),
+        basePhoto: photoName.optional().describe('Saved product photo name (e.g. "pack-1", "prop-1") to preserve outside the patches.'),
+        renderImageId: id.describe("The render image ID to take changed patches from."),
+        boxes: z.array(box).max(12).optional().describe("X0,Y0,X1,Y1 rectangular areas to take from renderImageId."),
+        ellipses: z.array(box).max(12).optional().describe("X0,Y0,X1,Y1 oval areas to take from renderImageId."),
+        feather: z.number().min(0).max(60).optional().describe("Gaussian blur of patch edges in px (default 9)."),
+        search: z.number().int().min(0).max(40).optional().describe("Max alignment shift in px (default 6)."),
+        maxDiff: z.number().gt(0).max(100).optional().describe("Max mean grey diff outside patches before refusing (default 20)."),
+      },
+      writes: true,
+      needsRules: true,
+      handler: ({ baseImageId, basePhoto, boxes, ellipses, feather, search, maxDiff, ...input }) =>
+        pixels.patchMerge({
+          ...input,
+          ...(baseImageId !== undefined ? { baseImageId } : {}),
+          ...(basePhoto !== undefined ? { basePhoto } : {}),
+          ...(boxes !== undefined ? { boxes } : {}),
+          ...(ellipses !== undefined ? { ellipses } : {}),
+          ...(feather !== undefined ? { feather } : {}),
+          ...(search !== undefined ? { search } : {}),
+          ...(maxDiff !== undefined ? { maxDiff } : {}),
+        }),
+    }),
+    defineTool({
+      name: "tone_match",
+      description:
+        "Matches a rendered region's colour to a real reference photo while preserving scene lighting structure. Free. Ported from a11-adgen tone_match.py.",
+      input: {
+        batchId: id,
+        imageId,
+        refPhoto: photoName.optional().describe('Saved product photo name to sample colour from (e.g. "pack-1", "food-1").'),
+        refImageId: id.optional().describe("Alternative batch image ID to sample colour from."),
+        refBox: box.describe("X0,Y0,X1,Y1 colour sample box inside the reference photo."),
+        maskImageId: id.optional().describe("Grey PNG mask image ID of the region to recolour."),
+        box: box.optional().describe("X0,Y0,X1,Y1 region box in the render (paired with hue)."),
+        hue: z.tuple([z.number().int().min(0).max(179), z.number().int().min(0).max(179)]).optional().describe("[lo, hi] OpenCV hue range (0-179) inside box."),
+      },
+      writes: true,
+      needsRules: true,
+      handler: ({ refPhoto, refImageId, maskImageId, box: region, hue, ...input }) =>
+        pixels.toneMatch({
+          ...input,
+          ...(refPhoto !== undefined ? { refPhoto } : {}),
+          ...(refImageId !== undefined ? { refImageId } : {}),
+          ...(maskImageId !== undefined ? { maskImageId } : {}),
+          ...(region !== undefined ? { box: region } : {}),
+          ...(hue !== undefined ? { hue } : {}),
+        }),
+    }),
+    defineTool({
       name: "pixel_status",
       description:
         "Reads a pixel job. Free. While the tool works the status is queued: read again in a few seconds. When it is done the reply has what the tool measured, or the picture it made with a link that opens it for a few minutes.",
