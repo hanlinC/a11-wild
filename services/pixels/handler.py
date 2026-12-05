@@ -652,7 +652,9 @@ def fix_shape(job):
         argv += ["--tolerance", str(float(given["tolerance"]))]
     if given.get("maxChange") is not None:
         argv += ["--max-change", str(float(given["maxChange"]))]
-    _, line = run(shape_fix.main, argv)
+    code, line = run(shape_fix.main, argv)
+    if code not in (0, None):
+        raise Refused(line or "The product shape is still outside tolerance after shape_fix; re-render the picture.")
     return {"line": line}, out
 
 
@@ -675,7 +677,9 @@ def transfer_label(job):
         argv += ["--min-score", str(float(given["minScore"]))]
     if given.get("lightPrint"):
         argv.append("--light-print")
-    _, line = run(label_transfer.main, argv)
+    code, line = run(label_transfer.main, argv)
+    if code not in (0, None):
+        raise Refused(line or "Label transfer could not align cleanly; re-render the picture.")
     return {"line": line}, out
 
 
