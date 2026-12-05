@@ -584,6 +584,10 @@ describe("a v2 batch: the type", () => {
           }
         : {},
     );
+    const propOnly = burst((n) => (n === 1 ? { shows: ["prop-1"] } : {}));
+    const refusedProp = await callTool(studio, "ideas_save", { ...rules, batchId, ideas: propOnly });
+    expect(refusedProp.ok).toBe(false);
+    expect(refusedProp.error).toMatch(/no pack photo of the saved product/i);
     const saved = await callTool(studio, "ideas_save", { ...rules, batchId, ideas: warnedBurst });
     expect(saved.ok ? "" : saved.error).toBe("");
     expect(saved.value.warnings.some((w: string) => /fragment list/i.test(w))).toBe(true);

@@ -180,7 +180,14 @@ export function burstFaults(ideas: IdeaInput[], facts: Fact[], photoNames: strin
     if (count < PER_STAGE_MIN) faults.push(`The burst has ${count} ideas for ${STAGE_NAMES[stage]}. Each stage needs ${PER_STAGE_MIN} or more.`);
   }
   const byId = new Map(facts.map((fact) => [fact.id, fact]));
-  for (const [index, idea] of ideas.entries()) faults.push(...wordedFaults(`Idea ${index + 1} ("${idea.title}")`, idea, byId, photoNames));
+  const hasPackPhoto = photoNames.some((photo) => photo.startsWith("pack-"));
+  for (const [index, idea] of ideas.entries()) {
+    const name = `Idea ${index + 1} ("${idea.title}")`;
+    faults.push(...wordedFaults(name, idea, byId, photoNames));
+    if (hasPackPhoto && (idea.shows ?? []).length > 0 && !(idea.shows ?? []).some((photo) => photo.startsWith("pack-"))) {
+      faults.push(`${name} shows no pack photo of the saved product (${(idea.shows ?? []).join(", ")}). Every v2 ad for a packaged product must hero at least one saved pack photo, never a prop or partner item alone.`);
+    }
+  }
   return faults;
 }
 

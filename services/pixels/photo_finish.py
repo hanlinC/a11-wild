@@ -47,8 +47,8 @@ STEPS = ("tone", "soften", "halation", "lens", "grain")
 
 # Default amounts at --strength 1 (checked by eye at full size on the W46 Sonnet finals, 15-11-2026).
 DEFAULTS = {
-    "shoulder": 0.78,     # tone: highlights above this (0..1) roll off softly towards white
-    "white": 0.975,       # tone: the level the shoulder approaches (full white lands at about 0.91: no clipped digital white)
+    "shoulder": 0.9,      # tone: highlights above this (0..1) roll off softly towards white (0.78 until 28-11-2026)
+    "white": 0.995,       # tone: the level the shoulder approaches (full white lands at about 0.96: no clipped digital white)
     "black": 0.012,       # tone: the deepest output value (a slight lift, as on a print)
     "sat_trim": 0.07,     # tone: how much the most saturated colours lose (s -> s * (1 - k * s^2))
     "soften_px": 0.7,     # soften: blur sigma
@@ -107,20 +107,24 @@ def luma(a):
 
 
 def tone(a, p, k):
-    """Soft highlight shoulder, a small black lift and a trim of only the most saturated colours."""
+    """Soft highlight shoulder, a small black lift and a trim of only the most saturated colours. Each step keeps the hue."""
     s0 = np.float32(p["shoulder"])
     white = np.float32(p["white"])
     black = np.float32(p["black"])
     kf = np.float32(k)
-    # Shoulder: below s0 unchanged; above it an exponential approach to `white` with matching slope at s0.
-    # Evaluate exp() only on highlight pixels (> s0) instead of every channel of every pixel.
-    out = a.copy()
-    mask = out > s0
-    if mask.any():
-        span = np.float32(white - s0)
-        vals = out[mask]
-        rolled = s0 + span * (np.float32(1.0) - np.exp((s0 - vals) / span))
-        out[mask] = vals + (rolled - vals) * kf
+    span = np.float32(white - s0)
+
+    def curve(v):
+        sp = span / np.float32(max(float(k), 1.0))
+        rolled = np.where(v > s0, s0 + sp * (np.float32(1.0) - np.exp(-np.maximum(v - s0, np.float32(0.0)) / sp)), v)
+        return v + (rolled - v) * np.float32(min(float(k), 1.0))
+
+    # Hue-preserving tone curve (ported from a11-adgen): maps each pixel's max/min channel so warm yellows never shift olive.
+    mx = np.maximum(np.maximum(a[..., 0], a[..., 1]), a[..., 2])[..., None]
+    mn = np.minimum(np.minimum(a[..., 0], a[..., 1]), a[..., 2])[..., None]
+    cmx, cmn = curve(mx), curve(mn)
+    diff = mx - mn
+    out = np.where(diff > np.float32(1e-6), cmn + (a - mn) * (cmx - cmn) / np.maximum(diff, np.float32(1e-6)), curve(a)).astype(np.float32)
     bk = np.float32(black * kf)
     if bk != 0:
         out *= np.float32(1.0 - bk)

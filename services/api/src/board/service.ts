@@ -45,7 +45,7 @@ interface Deps {
 }
 
 /** The kinds of picture that repair a draft or a final and then stand for it. */
-export const REPAIR_KINDS: readonly ImageKind[] = ["reprint", "swap", "grade", "relight", "box_print"];
+export const REPAIR_KINDS: readonly ImageKind[] = ["reprint", "swap", "grade", "relight", "box_print", "exposure", "shape_fix", "label_transfer"];
 /** The picture that counts for a draft or a final: its newest repair, or the picture itself. */
 export const countedOf = (image: BatchImage, all: BatchImage[]): BatchImage =>
   all.filter((other) => REPAIR_KINDS.includes(other.kind) && other.rootId === image.id).at(-1) ?? image;
