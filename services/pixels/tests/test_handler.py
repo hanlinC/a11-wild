@@ -541,6 +541,49 @@ class Repairs(unittest.TestCase):
         self.assertFalse(wrong_ratio["ok"])
         self.assertIn("4:5", wrong_ratio["error"])
 
+    def test_shape_fix_scales_two_tone_carton_without_bottom_overhang(self):
+        # Packshot: straight-sided two-tone carton (orange upper 70% + pink lower 30%), 300x400 px
+        pack = np.full((600, 600, 3), (250, 246, 240), np.uint8)
+        pack[100:380, 150:450] = (238, 129, 2)     # orange top
+        pack[380:500, 150:450] = (224, 110, 158)   # pink bottom band
+        self.store.add("products/p/two_tone.png", Image.fromarray(pack))
+
+        # Render: same two-tone carton, 5% too wide (420x533 px -> H/W 1.269 vs 1.333)
+        canvas = np.full((1280, 1024, 3), (244, 236, 226), np.uint8)
+        canvas[500:873, 302:722] = (238, 129, 2)   # orange top (420px wide)
+        canvas[873:1033, 302:722] = (224, 110, 158)  # pink bottom (420px wide)
+        self.store.add("batches/b1/drafts/two_tone.png", Image.fromarray(canvas))
+
+        fixed = self.job(
+            "shape_fix",
+            renderKey="batches/b1/drafts/two_tone.png",
+            packKey="products/p/two_tone.png",
+            body="EE8102",
+            at=[512, 650],
+            packAt=[300, 220],
+            tolerance=0.008,
+        )
+        self.assertTrue(fixed["ok"], fixed)
+        arr = np.asarray(self.store.picture(fixed["imageKey"]).convert("RGB"))
+        orange = (arr[:, :, 0] > 200) & (arr[:, :, 1] > 90) & (arr[:, :, 1] < 170) & (arr[:, :, 2] < 60)
+        pink = (arr[:, :, 0] > 180) & (arr[:, :, 1] < 145) & (arr[:, :, 2] > 110)
+        _, ox = np.nonzero(orange)
+        _, px = np.nonzero(pink)
+        # Orange top and pink bottom must narrow together with zero stair-step overhang
+        self.assertLessEqual(abs(int(ox.min()) - int(px.min())), 2)
+        self.assertLessEqual(abs(int(ox.max()) - int(px.max())), 2)
+        self.assertLess(int(px.max() - px.min() + 1), 410)
+
+        checked = self.job(
+            "pack_check",
+            renderKey=fixed["imageKey"],
+            packKey="products/p/two_tone.png",
+            at=[512, 760],
+            bg="F4ECE2",
+        )
+        self.assertTrue(checked["ok"], checked)
+        self.assertTrue(checked["passed"], checked)
+
 
 if __name__ == "__main__":
     unittest.main()

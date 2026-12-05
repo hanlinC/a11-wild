@@ -676,7 +676,7 @@ def adjust_exposure(job):
 def fix_shape(job):
     """Measures a front-on product's H/W drift against the packshot and corrects 1-8% drift in code (a11-adgen shape_fix.py)."""
     picture = job.fetch("renderKey")
-    pack = job.fetch("packKey")
+    pack, mask, _ = job.pack()
     given = job.input
     out = job.out()
     argv = [
@@ -685,6 +685,7 @@ def fix_shape(job):
         "--at", numbers(given.get("at"), 2, "at"),
         "--packshot", pack,
         "--pack-at", numbers(given.get("packAt"), 2, "packAt"),
+        "--pack-mask", mask,
     ]
     if given.get("capH") is not None:
         argv += ["--cap-h", str(float(given["capH"]))]
