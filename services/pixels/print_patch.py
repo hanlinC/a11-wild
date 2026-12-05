@@ -83,7 +83,7 @@ def disc(sk, rd, b, occ, rng):
     vis = np.ones((H, W), np.float32) if occ is None else 1 - occ
     dx, dy = shift_of((g < DARK).astype(np.float32)[Y0:Y1, X0:X1], (rg < DARK).astype(np.float32)[Y0:Y1, X0:X1],
                       vis[Y0:Y1, X0:X1], rng)
-    if max(abs(dx), abs(dy)) == rng:
+    if rng > 0 and max(abs(dx), abs(dy)) == rng:
         sys.exit(f"print_patch: the best shift ({dx}, {dy}) is at the edge of --search {rng}: measure the product first")
     M = np.float32([[1, 0, dx], [0, 1, dy]])
     skw = cv2.warpAffine(sk, M, (W, H))
