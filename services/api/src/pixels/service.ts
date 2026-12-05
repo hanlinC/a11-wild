@@ -696,7 +696,7 @@ export class PixelService {
         if (job.out) {
           const { key, kind, ideaId, fromId, rootId, pack, wordsVersion } = job.out;
           await images.add({ id: job.id, batchId, kind, key, ...(ideaId ? { ideaId } : {}), ...(fromId ? { fromId } : {}), ...(rootId ? { rootId } : {}), ...(pack ? { pack } : {}), ...(wordsVersion ? { wordsVersion } : {}) });
-        } else if (job.imageId) {
+        } else if (job.imageId && job.tool !== "photo_exposure") {
           // D11 is the product drawn wrong (pack_check, cap_check); D12 is a final that drifted from its picked draft (pick_check).
           const pack = typeof job.input.pack === "number" ? job.input.pack : 1;
           const code = job.tool === "pick_check" ? "D12" : "D11";

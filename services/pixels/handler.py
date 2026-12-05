@@ -625,7 +625,11 @@ def adjust_exposure(job):
         argv += ["--out", out, "--gain", str(float(given["gain"]))]
         if given.get("shoulder") is not None:
             argv += ["--shoulder", str(float(given["shoulder"]))]
-    _, line = run(exposure.main, argv)
+    code, line = run(exposure.main, argv)
+    if code not in (0, None):
+        raise Refused(line or "Exposure adjustment could not complete.")
+    if out is None:
+        return {"line": line, "passed": True}, None
     return {"line": line}, out
 
 
