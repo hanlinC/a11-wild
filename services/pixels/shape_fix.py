@@ -130,9 +130,10 @@ def cap_width(rgb, d, cap_h):
 
 
 def pack_vertical_span(pack_rgb, q, pack_mask_path=None):
-    """Return (above_ratio, below_ratio) of non-background pack rows beyond the single-colour body `q` (in units of q['w']).
-    This keeps two-tone cartons (e.g. an orange top with a pink bottom band) and headers scaling together as one rigid
-    silhouette instead of stepping in at the colour seam."""
+    """Return (above_h, below_h, width_ratio) of non-background pack rows beyond the single-colour body `q`.
+    `above_h` and `below_h` are in units of body height `q_h` (so projecting onto a narrowed/widened render stays
+    exact), and `width_ratio` (>= 1.0) covers any contrasting band wider than the label so `widen` does not taper
+    inside the pack."""
     H, W = pack_rgb.shape[:2]
     if pack_mask_path and os.path.isfile(pack_mask_path):
         with Image.open(pack_mask_path) as im:
@@ -147,7 +148,7 @@ def pack_vertical_span(pack_rgb, q, pack_mask_path=None):
     q_labels = lab[q["mask"]]
     q_labels = q_labels[q_labels > 0]
     if q_labels.size == 0:
-        return 0.0, 0.0
+        return 0.0, 0.0, 1.0
     main_label = int(np.bincount(q_labels).argmax())
     pack_cc = (lab == main_label)
     x0 = max(0, int(round(q["cx"] - 0.55 * q["w"])))
@@ -155,11 +156,16 @@ def pack_vertical_span(pack_rgb, q, pack_mask_path=None):
     band_widths = pack_cc[:, x0:x1].sum(1)
     wide = np.nonzero(band_widths >= 0.5 * q["w"])[0]
     if wide.size == 0:
-        return 0.0, 0.0
+        return 0.0, 0.0, 1.0
     span_top, span_bot = int(wide.min()), int(wide.max())
-    above = float(np.clip((q["top"] - span_top) / q["w"], 0.0, 2.0))
-    below = float(np.clip((span_bot - q["bot"]) / q["w"], 0.0, 2.0))
-    return above, below
+    q_h = max(1.0, float(q["bot"] - q["top"] + 1))
+    above_h = float(np.clip((q["top"] - span_top) / q_h, 0.0, 2.0))
+    below_h = float(np.clip((span_bot - q["bot"]) / q_h, 0.0, 2.0))
+    span_rows = pack_cc[span_top:span_bot + 1]
+    cols = np.nonzero(span_rows.any(0))[0]
+    max_half = max(abs(float(cols.min()) - q["cx"]), abs(float(cols.max()) - q["cx"])) if cols.size else 0.5 * q["w"]
+    width_ratio = float(np.clip(max_half / max(1.0, 0.5 * q["w"]), 1.0, 1.5))
+    return above_h, below_h, width_ratio
 
 
 def widen(rgb, cx, y0, y1, half, k, band):
@@ -204,11 +210,12 @@ def main(argv=None):
     if abs(k - 1) > a.max_change:
         sys.exit(f"the body is {100 * abs(k - 1):.1f}% off the packshot, more than --max-change {100 * a.max_change:.0f}%: make the render again")
     out = rgb
-    above_ratio, below_ratio = pack_vertical_span(pack, q, a.pack_mask)
-    y0 = r["top"] - max(a.cap_h or 0.0, above_ratio) * r["w"]
-    y1 = r["bot"] + below_ratio * r["w"]
+    above_h, below_h, width_ratio = pack_vertical_span(pack, q, a.pack_mask)
+    r_h = float(r["bot"] - r["top"] + 1)
+    y0 = r["top"] - max((a.cap_h or 0.0) * r["w"], above_h * r_h)
+    y1 = r["bot"] + below_h * r_h
     if abs(k - 1) > a.tolerance:
-        out = widen(out, r["cx"], y0, y1, 0.5 * r["w"], k, 0.3 * r["w"])
+        out = widen(out, r["cx"], y0, y1, 0.5 * r["w"] * width_ratio, k, 0.3 * r["w"])
         print(f"body widened x{k:.4f} about its centre")
     if a.cap_h:
         d = remeasure(out, colour, at)
