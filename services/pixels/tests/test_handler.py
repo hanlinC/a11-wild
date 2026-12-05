@@ -145,9 +145,20 @@ class Handler(unittest.TestCase):
         bleed = self.job("pack_check", **args)
         self.assertFalse(bleed["ok"], bleed)
         self.assertIn("bled across the full width", bleed["error"])
-        # With a skeleton hint (cx=0.5, base=1100/1280, height=450/1280), pack_check auto-crops at the base and passes cleanly.
+        # With a skeleton hint (cx=0.5, base=1100/1280, height=450/1280), pack_check auto-crops at the exact base and passes cleanly.
         hinted = self.job("pack_check", **args, hint={"cx": 0.5, "base": 1100 / 1280, "height": 450 / 1280})
         self.assertTrue(hinted["ok"] and hinted["passed"], hinted)
+        # On a plain stage (no tabletop bleed), a pack stretched below its planned base is NOT clipped by the hint and still fails.
+        stretched = render(150, 490)
+        self.store.add("batches/b1/drafts/stretched.png", stretched)
+        stretched_res = self.job("pack_check", packKey="products/p/pack.png", renderKey="batches/b1/drafts/stretched.png", at=[512, 900], bg="E83C28", hint={"cx": 0.5, "base": 1100 / 1280, "height": 450 / 1280})
+        self.assertTrue(stretched_res["ok"] and not stretched_res["passed"], stretched_res)
+        # Even inside a cropped tabletop fallback, a stage-coloured horizontal band (<=3% of full height) still bridges via --full-height.
+        banded = on_table.copy()
+        banded[860:890, :] = (232, 60, 40)  # 30px stage-coloured band (< 3% of 1280 = 38px)
+        self.store.add("batches/b1/drafts/banded_table.png", Image.fromarray(banded))
+        banded_res = self.job("pack_check", packKey="products/p/pack.png", renderKey="batches/b1/drafts/banded_table.png", at=[512, 950], bg="E83C28", hint={"cx": 0.5, "base": 1100 / 1280, "height": 450 / 1280})
+        self.assertTrue(banded_res["ok"] and banded_res["passed"], banded_res)
 
     def test_pack_check_respects_pack_box_on_opaque_square_packshot(self):
         # 1. Tall pack inside a square photo with opaque coloured fill inside a light border (measures 1.000 without box).
