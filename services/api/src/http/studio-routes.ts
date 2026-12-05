@@ -27,14 +27,14 @@ const SHOWCASE_CREATE = z.strictObject({
   brand: z.string().trim().min(1).max(80),
   title: z.string().trim().min(1).max(200),
   why: z.string().trim().min(1).max(500),
-  kinds: z.array(z.enum(BATCH_KINDS)).min(1).max(3).default(["v2", "v3"]),
+  kinds: z.array(z.enum(BATCH_KINDS)).min(1).max(BATCH_KINDS.length).default(["v2", "v3"]),
   loose: z.boolean().optional(),
 });
 const SHOWCASE_UPDATE = z.strictObject({
   brand: z.string().trim().min(1).max(80).optional(),
   title: z.string().trim().min(1).max(200).optional(),
   why: z.string().trim().min(1).max(500).optional(),
-  kinds: z.array(z.enum(BATCH_KINDS)).min(1).max(3).optional(),
+  kinds: z.array(z.enum(BATCH_KINDS)).min(1).max(BATCH_KINDS.length).optional(),
   loose: z.boolean().optional(),
 });
 const SHOWCASE_REORDER = z.strictObject({ ids: z.array(z.string().min(1).max(64)).max(100) });
