@@ -587,14 +587,13 @@ export class PixelService {
     return this.repair("label_transfer", "label_transfer", input.batchId, image, { ...rest, packKey: reference.packKey });
   }
 
-  async lockMeasure(input: { batchId: string; imageId: string; lockImageId: string; maskImageId?: string; blackImageId?: string; whiteImageId?: string; bg?: string; tol?: number; band?: number; search?: number }): Promise<PixelView> {
+  async lockMeasure(input: { batchId: string; imageId: string; lockImageId: string; maskImageId?: string; blackImageId?: string; whiteImageId?: string; tol?: number; band?: number; search?: number }): Promise<PixelView> {
     const { images } = this.deps;
     const render = await this.rendered(input.batchId, input.imageId);
     const lock = await images.get(input.batchId, input.lockImageId);
     const payload: Record<string, unknown> = {
       lockKey: lock.key,
       renderKey: render.key,
-      ...(input.bg !== undefined ? { bg: input.bg } : {}),
       ...(input.tol !== undefined ? { tol: input.tol } : {}),
       ...(input.band !== undefined ? { band: input.band } : {}),
       ...(input.search !== undefined ? { search: input.search } : {}),
@@ -604,6 +603,11 @@ export class PixelService {
     } else if (input.blackImageId && input.whiteImageId) {
       payload.blackKey = (await images.get(input.batchId, input.blackImageId)).key;
       payload.whiteKey = (await images.get(input.batchId, input.whiteImageId)).key;
+    } else {
+      throw new Refusal(
+        "lock_measure needs maskImageId, or both blackImageId and whiteImageId " +
+          "(call skeleton twice with the same plan using bg='000000' and bg='FFFFFF' for an exact matte; free)."
+      );
     }
     return this.start("lock_measure", input.batchId, payload, { imageId: render.id });
   }
