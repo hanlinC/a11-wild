@@ -238,7 +238,7 @@ export function pixelTools({ pixels }: { pixels: PixelService }): ToolDefinition
         leading: z.number().min(0.8).max(2).default(1.05),
         subRatio: z.number().min(0.2).max(1).default(0.46).describe("The subline size as a share of the headline size: 0.44 to 0.50."),
         gap: z.number().min(0).max(2).default(0.45).describe("Gap between headline and subline as a share of headline size (0.45+ keeps breathing room)."),
-        minHead: z.number().min(0).max(0.5).default(0.06).describe("The tool stops when the headline is smaller than this share of the picture height (default 0.06 so headlines stay bold at phone size)."),
+        minHead: z.number().min(0).max(0.5).optional().describe("The tool stops when the headline is smaller than this share of the picture height (defaults to 0.06 on v2 and 0.05 on v3)."),
         productTop: z.number().min(0.01).max(1).optional().describe("The product's top edge as a share of the height: the words end 4% or more above it."),
         accent: z.string().max(120).optional().describe("Headline words set in the accent colour: one key phrase, on one ad of a batch at most."),
         accentColour: colour.optional(),
