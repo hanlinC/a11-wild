@@ -746,24 +746,30 @@ def measure_lock(job):
         argv += ["--black", job.fetch("blackKey"), "--white", job.fetch("whiteKey")]
     else:
         # Auto-derive the product mask by border-seeded flood-fill on the flat synthetic skeleton backdrop
-        # so low-contrast pale pack edges stay inside the silhouette instead of falling back to dark label ink.
+        # (handling both single-colour backdrops and wall+worktop two-zone skeletons) so low-contrast pale
+        # pack edges stay inside the silhouette without sweeping in a full-width worktop strip.
         import cv2
 
         with Image.open(lock, formats=FORMATS) as lim:
             arr = np.asarray(lim.convert("RGB"), dtype=np.int16)
+        H, W = arr.shape[:2]
         if given.get("bg") is not None:
             hex_bg = colour(given["bg"], "bg")
-            bg_rgb = np.array([int(hex_bg[0:2], 16), int(hex_bg[2:4], 16), int(hex_bg[4:6], 16)], dtype=np.int16)
+            seeds = [np.array([int(hex_bg[0:2], 16), int(hex_bg[2:4], 16), int(hex_bg[4:6], 16)], dtype=np.int16)]
         else:
-            corners = np.concatenate([arr[:12, :12].reshape(-1, 3), arr[:12, -12:].reshape(-1, 3), arr[-12:, :12].reshape(-1, 3), arr[-12:, -12:].reshape(-1, 3)], axis=0)
-            bg_rgb = np.median(corners, axis=0).astype(np.int16)
-        bg_like = (np.abs(arr - bg_rgb).max(axis=2) <= 6).astype(np.uint8)
-        n_labels, labels = cv2.connectedComponents(bg_like, connectivity=4)
-        border_labels = set(np.unique(np.concatenate([labels[0, :], labels[-1, :], labels[:, 0], labels[:, -1]]))) - {0}
-        is_bg = np.isin(labels, list(border_labels)) if border_labels else (bg_like > 0)
+            top_c = np.median(np.concatenate([arr[:12, :12].reshape(-1, 3), arr[:12, -12:].reshape(-1, 3)], axis=0), axis=0).astype(np.int16)
+            bot_c = np.median(np.concatenate([arr[-12:, :12].reshape(-1, 3), arr[-12:, -12:].reshape(-1, 3)], axis=0), axis=0).astype(np.int16)
+            seeds = [top_c] if int(np.abs(top_c - bot_c).max()) <= 6 else [top_c, bot_c]
+        is_bg = np.zeros((H, W), dtype=bool)
+        for seed in seeds:
+            like = (np.abs(arr - seed).max(axis=2) <= 6).astype(np.uint8)
+            _, labels = cv2.connectedComponents(like, connectivity=4)
+            border_labels = set(np.unique(np.concatenate([labels[0, :], labels[-1, :], labels[:, 0], labels[:, -1]]))) - {0}
+            if border_labels:
+                is_bg |= np.isin(labels, list(border_labels))
         fg = (~is_bg).astype(np.uint8) * 255
-        if int((fg > 0).sum()) < 200 or int((fg > 0).sum()) > int(arr.shape[0] * arr.shape[1] * 0.95):
-            raise Refused("lock_measure could not isolate the product from the lock skeleton; pass bg or maskKey.")
+        if int((fg > 0).sum()) < 200 or int((fg > 0).sum()) > int(H * W * 0.95) or (bool(fg[:, 0].any()) and bool(fg[:, -1].any())):
+            raise Refused("lock_measure could not isolate the product from the lock skeleton; pass maskKey or blackKey+whiteKey.")
         mask_path = os.path.join(job.folder, "auto_lock_mask.png")
         Image.fromarray(fg, mode="L").save(mask_path)
         argv += ["--mask", mask_path]
