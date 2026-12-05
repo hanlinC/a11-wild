@@ -136,6 +136,19 @@ class Handler(unittest.TestCase):
         outside = self.job("pack_check", **args, around=[600, 600, 724, 1100])
         self.assertIn("box must lie inside the picture and hold the point", outside["error"])
 
+    def test_pack_check_refuses_full_width_tabletop_bleed_and_auto_bounds_skeleton_hint(self):
+        on_table = np.asarray(render(150, 450)).copy()
+        on_table[1100:1280, :] = (165, 130, 95)  # full-width tabletop beneath the pack
+        self.store.add("batches/b1/drafts/table.png", Image.fromarray(on_table))
+        args = dict(packKey="products/p/pack.png", renderKey="batches/b1/drafts/table.png", at=[512, 900], bg="E83C28")
+        # Without box or hint (e.g. non-skeleton v1/v3 ad), full-width tabletop bleed is refused rather than saving a bogus D11.
+        bleed = self.job("pack_check", **args)
+        self.assertFalse(bleed["ok"], bleed)
+        self.assertIn("bled across the full width", bleed["error"])
+        # With a skeleton hint (cx=0.5, base=1100/1280, height=450/1280), pack_check auto-crops at the base and passes cleanly.
+        hinted = self.job("pack_check", **args, hint={"cx": 0.5, "base": 1100 / 1280, "height": 450 / 1280})
+        self.assertTrue(hinted["ok"] and hinted["passed"], hinted)
+
     def test_pack_check_respects_pack_box_on_opaque_square_packshot(self):
         # 1. Tall pack inside a square photo with opaque coloured fill inside a light border (measures 1.000 without box).
         square = Image.new("RGB", (400, 400), (255, 255, 255))

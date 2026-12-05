@@ -64,10 +64,17 @@ interface PixelResult {
   error?: string;
 }
 
+interface PackHint {
+  cx: number;
+  base: number;
+  height: number;
+}
+
 interface PackReference {
   packKey: string;
   cutout?: Record<string, unknown>;
   box?: number[];
+  hint?: PackHint;
   number: number;
 }
 
@@ -243,13 +250,27 @@ export class PixelService {
     const sideways = input.sideways ?? false;
     const { batchId: _batchId, imageId: _imageId, noPack: _noPack, box: around, photo, item, pack, tilted } = input;
     // `box` in a job is the pack's box in the pack photo, so the box round the drawn pack goes as `around`.
-    const { number, ...reference } = await this.packRef(input.batchId, image, {
+    const { number, hint, ...reference } = await this.packRef(input.batchId, image, {
       requirePackLabel: true,
       ...(photo !== undefined ? { photo } : {}),
       ...(item !== undefined ? { item } : {}),
       ...(pack !== undefined ? { pack } : {}),
     });
-    return this.start("pack_check", input.batchId, { at, bg, sideways, ...(tilted !== undefined ? { tilted } : {}), pack: number, ...(around ? { around } : {}), ...reference, renderKey: image.key }, { imageId: image.id });
+    return this.start(
+      "pack_check",
+      input.batchId,
+      {
+        at,
+        bg,
+        sideways,
+        ...(tilted !== undefined ? { tilted } : {}),
+        pack: number,
+        ...(around ? { around } : hint && !tilted ? { hint } : {}),
+        ...reference,
+        renderKey: image.key,
+      },
+      { imageId: image.id },
+    );
   }
 
   async capCheck(input: { batchId: string; imageId: string; box: number[]; split: number; pack?: number }): Promise<PixelView> {
@@ -332,7 +353,7 @@ export class PixelService {
       const photo = photoNamed(product, name);
       return photo?.kind === "pack" ? [photo.key] : [];
     }));
-    const plan = input.plan as { products?: { cx: number; photoKey?: string; cutout?: Record<string, unknown>; box?: number[] }[] } | undefined;
+    const plan = input.plan as { products?: { cx: number; base?: number; height?: number; photoKey?: string; cutout?: Record<string, unknown>; box?: number[] }[] } | undefined;
     const planItems = (plan?.products ?? [])
       .map((item, index) => ({ item, index }));
     const isPackItem = ({ item }: typeof planItems[number]) => !item.photoKey || productPacks.some((entry) => entry.key === item.photoKey);
@@ -349,16 +370,22 @@ export class PixelService {
       throw new Refusal("This picture's layout and references use more than one pack photo: give pack, the pack's number from the left in this picture (1 if it shows only one pack).");
     }
     const number = options.pack ?? 1;
+    const hintOf = (source: { cx?: unknown; base?: unknown; height?: unknown }): PackHint | undefined =>
+      typeof source.cx === "number" && typeof source.base === "number" && typeof source.height === "number"
+        ? { cx: source.cx, base: source.base, height: source.height }
+        : undefined;
     const itemRef = (entry: typeof packItems[number]): PackReference => {
       const { item } = entry;
       const selected = item.photoKey ? productPacks.find((entry) => entry.key === item.photoKey) : defaultPhoto ?? firstProductPack;
       if (!selected) throw new Refusal("This product has no pack photo. Save one with product_photos_save first: the tool needs the real pack.");
       const cutout = item.photoKey ? item.cutout : input.cutout as Record<string, unknown> | undefined;
       const box = item.photoKey ? item.box : input.box as number[] | undefined;
+      const hint = hintOf(item);
       return {
         packKey: selected.key,
         ...(cutout ? { cutout } : {}),
         ...(box ? { box } : {}),
+        ...(hint ? { hint } : {}),
         number,
       };
     };
@@ -391,7 +418,9 @@ export class PixelService {
       if (!sameReference) {
         throw new Refusal("Packs of this plan use different photos or crops: give item, the pack's place in the skeleton plan (1 for the first).");
       }
-      return firstReference;
+      if (candidates.length === 1) return firstReference;
+      const { hint: _ignored, ...withoutHint } = firstReference;
+      return withoutHint;
     }
 
     if (options.photo !== undefined) {
@@ -406,10 +435,12 @@ export class PixelService {
       if (firstLineagePack?.kind === "pack") return { packKey: firstLineagePack.key, number };
     }
     if (skeleton && defaultPhoto) {
+      const hint = hintOf(input);
       return {
         packKey: defaultPhoto.key,
         ...(input.cutout ? { cutout: input.cutout as Record<string, unknown> } : {}),
         ...(input.box ? { box: input.box as number[] } : {}),
+        ...(hint ? { hint } : {}),
         number,
       };
     }

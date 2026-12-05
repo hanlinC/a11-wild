@@ -321,13 +321,51 @@ def _box_mask(mask_path, box_str, out_path):
         return out_path
 
 
+def _hint_box(mask_path, sideways, hint, width, height, at_x, at_y):
+    """Derive a tight pack crop from a skeleton's placement when the caller omitted `box`.
+
+    Stops right at the pack's base (`base * height + 4`) so a tabletop or plinth beneath the pack
+    never bleeds into the flood fill. Returns None if the hint is incomplete or does not hold `at`.
+    """
+    if not isinstance(hint, dict):
+        return None
+    cx, base, h_frac = hint.get("cx"), hint.get("base"), hint.get("height")
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (cx, base, h_frac)):
+        return None
+    if not (0.05 <= h_frac <= 1.2 and 0.0 <= cx <= 1.0 and 0.05 <= base <= 1.2):
+        return None
+    with Image.open(mask_path) as shot:
+        alpha = np.asarray(shot if shot.mode == "L" else shot.convert("RGBA").getchannel("A"))
+    if alpha.min() > 128:
+        return None
+    m = alpha > 128
+    r, _, _ = pack_check.ratio(np.rot90(m) if sideways else m)
+    if r <= 0:
+        return None
+    exp_h = h_frac * height
+    exp_w = exp_h / r
+    x0 = max(0, int(round(cx * width - exp_w * 0.65)))
+    x1 = min(width, int(round(cx * width + exp_w * 0.65)))
+    y0 = max(0, int(round((base - h_frac) * height - exp_h * 0.12)))
+    y1 = min(height, int(round(base * height + 4)))
+    if not (0 <= x0 < x1 <= width and 0 <= y0 < y1 <= height):
+        return None
+    if not (x0 <= at_x < x1 and y0 <= at_y < y1):
+        return None
+    if (x1 - x0) < 16 or (y1 - y0) < 16:
+        return None
+    return (x0, y0, x1, y1)
+
+
 def check_pack(job):
     _, mask, box = job.pack()
     if job.input.get("box") is not None:
         mask = _box_mask(mask, box, os.path.join(job.folder, "pack_mask_box.png"))
     render = job.fetch("renderKey")
-    four_by_five(render, "The render")
+    full_w, full_h = four_by_five(render, "The render")
     at = numbers(job.input.get("at"), 2, "at")
+    sideways = bool(job.input.get("sideways"))
+    tilted = bool(job.input.get("tilted"))
     if job.input.get("around") is not None:
         # A pack that stands on something: measure inside a box that ends at its base, so the thing below is not taken as pack.
         x0, y0, x1, y1 = (int(v) for v in numbers(job.input["around"], 4, "box").split(","))
@@ -338,11 +376,20 @@ def check_pack(job):
             render = os.path.join(job.folder, "boxed.png")
             picture.convert("RGB").crop((x0, y0, x1, y1)).save(render)
         at = f"{x - x0},{y - y0}"
+    elif job.input.get("hint") is not None and not tilted:
+        x, y = (int(v) for v in at.split(","))
+        auto = _hint_box(mask, sideways, job.input["hint"], full_w, full_h, x, y)
+        if auto is not None:
+            x0, y0, x1, y1 = auto
+            with Image.open(render) as picture:
+                render = os.path.join(job.folder, "boxed.png")
+                picture.convert("RGB").crop((x0, y0, x1, y1)).save(render)
+            at = f"{x - x0},{y - y0}"
     argv = ["--render", render, "--at", at, "--bg", colour(job.input.get("bg"), "bg"), "--packshot", mask]
-    argv += ["--tolerance", repr(float(job.input.get("tolerance", 0.02)))]
-    if job.input.get("sideways"):
+    argv += ["--tolerance", repr(float(job.input.get("tolerance", 0.02))), "--full-width", str(full_w)]
+    if sideways:
         argv.append("--sideways")
-    if job.input.get("tilted"):
+    if tilted:
         argv.append("--tilted")
     return measured(*run(pack_check.main, argv))
 

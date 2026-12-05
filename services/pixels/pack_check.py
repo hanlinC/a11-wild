@@ -122,6 +122,7 @@ def main(argv=None):
     ap.add_argument("--sideways", action="store_true", help="the pack lies on its side (product_lock.py turn): turn the packshot too")
     ap.add_argument("--tilted", action="store_true", help="the pack is turned in the plane (it lies on the stage at an angle): turn it upright before the measure")
     ap.add_argument("--tolerance", type=float, default=0.02)
+    ap.add_argument("--full-width", type=int, default=0, help="uncropped render width in pixels, used to catch tabletop bleed-ins")
     a = ap.parse_args(argv)
     try:
         x, y = (int(v) for v in a.at.split(","))
@@ -129,6 +130,14 @@ def main(argv=None):
         sys.exit("--at needs X,Y in whole pixels")
     rgb = np.asarray(Image.open(a.render).convert("RGB"))
     pack = region(close_bands(~stage_mask(rgb, hex_rgb(a.bg))), x, y)
+    h_img, w_img = pack.shape
+    full_w = a.full_width if a.full_width > 0 else w_img
+    cols = np.flatnonzero(pack.any(0))
+    span_w = int(cols[-1] - cols[0] + 1) if len(cols) else 0
+    touches_lr = bool(pack[:, 0].any() and pack[:, -1].any())
+    touches_bot = bool(pack[-1, :].any())
+    if (touches_lr and w_img >= 0.90 * full_w) or (touches_bot and span_w >= 0.92 * full_w):
+        sys.exit("measured region bled across the full width of the picture (a tabletop or surface was merged with the pack); pass a tight box [x0, y0, x1, y1] round the pack ending at its base")
     shot = Image.open(a.packshot)
     # A grey mask (as product_lock.py --alpha) is the alpha itself; any other file must carry its own transparency.
     alpha = np.asarray(shot if shot.mode == "L" else shot.convert("RGBA").getchannel("A"))
