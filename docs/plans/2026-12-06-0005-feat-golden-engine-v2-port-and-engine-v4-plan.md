@@ -83,9 +83,7 @@ Earlier ports (`PR #82` through `PR #87`) brought five pixel scripts and partial
 
 ### Deferred to Follow-Up Work
 
-- Rendering Han's picked high-res Engine v2 final for Lipo Crystal (`00027`, batch `c1b54f35-b96f-4a01-bc0d-730902c2d598`) — resumes after PR1 deploys.
-- Fresh 9-draft Engine v2 redo for Wayne Moveon (`00025`, product `7bea4e68-5ca2-430d-8af9-afdec836195b`) — resumes after PR1 deploys.
-- Fresh 9-draft Engine v2 retry for Everything Good Singapore (`00021`, product `38871a99-a3d5-404c-9743-cb123a9259c8`, batch `fa5b0e06-8629-42a8-929a-c79aca150d57`) — resumes after PR1 deploys.
+- Pending live outreach remakes and owner-picked high-res Engine v2 finals remain paused until PR1 deploys to AWS, and are tracked in the private live studio rather than in this public repository.
 
 ### Acceptance Examples
 

@@ -36,11 +36,7 @@ Durable state tracker for `a11-wild`. Any agent resuming after a context wipe sh
 
 ## Paused Live Outreach Work (Resume After PR1 Deploys)
 
-Per owner confirmation on 06-12-2026 SGT, these three outreach prospects stay paused until Golden Engine v2 (PR1) is deployed to AWS so they benefit from the upgraded pipeline:
-
-1. **Lipo Crystal (`00027`)** — Brand `00d0d690-6311-408c-bb1b-ab6c76a434f9`, Product `f3b270d4-9957-45ae-a41f-b9bd464cc639`, Batch `c1b54f35-b96f-4a01-bc0d-730902c2d598`. Owner said he picked a draft; confirm the exact picked draft ID on `00027` and render its high-res Engine v2 final.
-2. **Wayne Moveon Joint Wellness (`00025`)** — Brand `17573b35-432b-4755-a418-2abd5d513111`, Product `7bea4e68-5ca2-430d-8af9-afdec836195b`. Owner clicked "None of these" and requested a full 9-draft Engine v2 redo with sharper copywriting, stronger concepts, and generous breathing space.
-3. **Everything Good Singapore (`00021`)** — Brand `65aacbc2-e259-4b85-afa7-787c496e871c`, Product `38871a99-a3d5-404c-9743-cb123a9259c8`, Retry Batch `fa5b0e06-8629-42a8-929a-c79aca150d57` (24 fresh ideas saved). Read owner's rejection note on `00021` (real photographer staging, zero AI food slop, consistent candy tin shape, sharper copy), run blind critic, render, pixel-check, and publish 9 Engine v2 drafts.
+Per owner confirmation on 06-12-2026 SGT, pending outreach prospect remakes and high-res finals stay paused until Golden Engine v2 (PR1) is deployed to AWS so they benefit from the upgraded pipeline. Inspect live prospect states directly in the private studio (`outreach_list` / `batch_get`) after PR1 deploys rather than storing prospect identifiers or owner decisions in this public repository.
 
 ---
 
