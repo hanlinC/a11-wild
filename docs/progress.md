@@ -3,40 +3,40 @@
 Durable state tracker for `a11-wild`. Any agent resuming after a context wipe should read this file together with `AGENTS.md` and the active plan before taking action.
 
 **Last updated:** 06-12-2026 SGT
-**Active branch:** `feat/golden-engine-v2-port`
+**Active branch:** `feat/engine-v4-winning-format`
 **Active plan:** `docs/plans/2026-12-06-0005-feat-golden-engine-v2-port-and-engine-v4-plan.md`
-**Live deployed baseline:** `main` at `10976cf` (`PR #87`, `rulesVersion: 2026-12-05.4`)
+**Live deployed baseline:** `main` (`PR #88` merged & deployed to AWS, `rulesVersion: 2026-12-06.1`, 11/11 live probes passed)
 
 ---
 
 ## Current Track: Golden Engine v2 100% Port + Isolated Engine v4
 
-### PR1: Golden Engine v2 100% Port (Branch: `feat/golden-engine-v2-port`)
+### PR1: Golden Engine v2 100% Port (`PR #88`, Merged & Deployed Live)
 
 | Unit | Scope | Status | Notes |
 |---|---|---|---|
 | Plan | Author durable `ce-plan` artifact + `docs/progress.md` | Done | `docs/plans/2026-12-06-0005-feat-golden-engine-v2-port-and-engine-v4-plan.md` |
-| U1 | Port 6 missing Python pixel scripts (`lock_measure`, `print_patch`, `paper_clean`, `detail_merge`, `patch_merge`, `tone_match`) + `headline.py` `logo_check` | Done | Copied all 6 scripts, updated `services/pixels/Dockerfile`, added `headline.logo_check`, 131 Python pixel tests pass |
-| U2 | Wire 6 new pixel tools into `PixelService` + MCP registry + `REPAIR_KINDS` | Done | Full Lambda + API + MCP + `board/service.ts` + `packages/shared` wiring complete; `npm run check` (420 tests) + `npm run test:e2e` (5 tests) pass |
-| U3 | Port 100% of `a11-adgen` Engine v2 `houserules.ts` + `prompts.ts` | Done | Added `golden-pixel-kit`, `surface-and-separation`, expanded `measure-again`, updated `HEADLINE_ADS`, bumped `RULES_VERSION` to `2026-12-06.1`, logged in `docs/decisions.md` |
-| U4 | Port `creative-playbook.md`, `render-checklist.md`, `taste-seed.md`, `canon-seed.json`, specialist role guides (`writer`, `critic`, `art-director`) | Done | Adapted for AWS/Parallel/MCP under `docs/` and `docs/guides/`; `npm run check:public` clean |
-| U5 | Run checks, Devin Review (0 findings), squash-merge PR1, verify AWS deploy + live probes | In Progress | Opening PR1 now |
+| U1 | Port 6 missing Python pixel scripts (`lock_measure`, `print_patch`, `paper_clean`, `detail_merge`, `patch_merge`, `tone_match`) + `headline.py` `logo_check` | Done | All 6 scripts + `headline.logo_check` live in `services/pixels/`, 131 Python pixel tests pass |
+| U2 | Wire 6 new pixel tools into `PixelService` + MCP registry + `REPAIR_KINDS` | Done | Full Lambda + API + MCP + `board/service.ts` + `packages/shared` wiring live |
+| U3 | Port 100% of `a11-adgen` Engine v2 `houserules.ts` + `prompts.ts` | Done | Live `rules_get` verified `rulesVersion: 2026-12-06.1` |
+| U4 | Port `creative-playbook.md`, `render-checklist.md`, `taste-seed.md`, `canon-seed.json`, specialist role guides (`writer`, `critic`, `art-director`) | Done | Adapted for AWS/Parallel/MCP under `docs/` and `docs/guides/` |
+| U5 | Run checks, Devin Review (0 findings), squash-merge PR1, verify AWS deploy + live probes | Done | Merged `PR #88`, AWS deploy green, 11/11 live probes passed, `rules_get` verified `2026-12-06.1` |
 
-### PR2: Isolated Engine v4 + 544-Ad AWS Swipe Library (Waits on PR1 live deploy)
+### PR2: Isolated Engine v4 + 544-Ad AWS Swipe Library (Branch: `feat/engine-v4-winning-format`)
 
 | Unit | Scope | Status | Notes |
 |---|---|---|---|
-| U6 | Add isolated `V4_SWIPE` DynamoDB store (`pk = "V4_SWIPE"`) + `v4_swipe_search` / `v4_swipe_get` MCP tools | Pending | Must never leak into `swipe_search` (`pk = "SWIPE"`) |
-| U7 | Build idempotent `scripts/import-v4-swipe.mjs` to mirror all 544 static ads + logos into S3 `v4-swipe/` + DynamoDB `V4_SWIPE` | Pending | Source: `real-simple-labs/1000-winning-ads` (`full-data.json`, `type === "image"`). Never commit images or JSON to git |
-| U8 | Implement Engine v4 ("Winning-Format Adaptation") across `packages/shared`, API, MCP, `houserules.ts`, `prompts.ts` | Pending | Same owner guardrails, spend gate, and fact-grounding as Engine v2 |
-| U9 | Update `web/` for `v4` + add E2E tests proving full v4 flow and v1/v2/v3 isolation | Pending | `e2e/studio.e2e.test.ts` |
-| U10 | Run checks, Devin Review (0 findings), squash-merge PR2, deploy to AWS, execute live 544-ad AWS ingest, verify live probes | Pending | Requires authenticated AWS CLI session for ingestion |
+| U6 | Add isolated `V4_SWIPE` DynamoDB store (`pk = "V4_SWIPE"`) + `v4_swipe_search` / `v4_swipe_get` MCP tools | Done | Isolated `V4SwipeLibrary`, short-lived presigned S3 GET URLs, zero leakage into `swipe_search` |
+| U7 | Build idempotent `scripts/import-v4-swipe.mjs` to mirror all 544 static ads + logos into S3 `v4-swipe/` + DynamoDB `V4_SWIPE` | Done | `--dry-run` verified 544 static ads + 165 unique logos across 8 archetypes; never commits media/JSON to git |
+| U8 | Implement Engine v4 ("Winning-Format Adaptation") across `packages/shared`, API, MCP, `houserules.ts` (`2026-12-06.2`), `prompts.ts` (`winning_format_adaptation`) | Done | Requires `v4_swipe_search`, `swipeRefId`, `formatArchetype`, real product photos, verified facts, and full Python pixel kit |
+| U9 | Update `web/` for `v4` + add E2E tests proving full v4 flow and v1/v2/v3 isolation | Done | Updated `web/src/lib/kinds.ts`, added `services/api/test/v4.test.ts` |
+| U10 | Run checks, Devin Review (0 findings), squash-merge PR2, deploy to AWS, execute live 544-ad AWS ingest, verify live probes | In Progress | Opening PR2 now |
 
 ---
 
-## Paused Live Outreach Work (Resume After PR1 Deploys)
+## Paused Live Outreach Work (Ready to Resume After PR2 / As Directed)
 
-Per owner confirmation on 06-12-2026 SGT, pending outreach prospect remakes and high-res finals stay paused until Golden Engine v2 (PR1) is deployed to AWS so they benefit from the upgraded pipeline. Inspect live prospect states directly in the private studio (`outreach_list` / `batch_get`) after PR1 deploys rather than storing prospect identifiers or owner decisions in this public repository.
+Golden Engine v2 (`PR #88`) is now deployed live on AWS (`rulesVersion: 2026-12-06.1`). Inspect live prospect states directly in the private studio (`outreach_list` / `batch_get`) when resuming pending outreach prospect remakes and high-res finals rather than storing prospect identifiers or owner decisions in this public repository.
 
 ---
 

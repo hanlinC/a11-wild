@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BATCH_KINDS, type Batch, FUNNEL_STAGES } from "@a11-wild/shared";
+import { BATCH_KINDS, type Batch, FUNNEL_STAGES, V4_FORMAT_ARCHETYPES } from "@a11-wild/shared";
 import type { DoneGate } from "../../batch/done.js";
 import type { BatchReads } from "../../batch/reads.js";
 import { hasWords, requireMove, stepAfter } from "../../batch/state.js";
@@ -12,6 +12,7 @@ import type { FactStore } from "../../facts/store.js";
 import { BURST_MAX, BURST_MIN, burstFaults, copyWarnings, ELEMENTS_MAX, HEADLINE_WORDS_MAX, ideaFaults, IDEAS_PER_BATCH, PER_STAGE_MIN, photoNames, SUBLINE_WORDS_MAX, WORDS_MAX } from "../../ideas/checks.js";
 import type { TruthStore } from "../../truth/store.js";
 import type { OutreachDesk } from "../../outreach/desk.js";
+import type { V4SwipeLibrary } from "../../taste/v4-swipe.js";
 import { defineTool, Refusal, type ToolDefinition } from "../registry.js";
 
 export interface BatchToolDeps {
@@ -26,6 +27,7 @@ export interface BatchToolDeps {
   briefs: BriefStore;
   /** Says whether a prospect needs an ad, before an outreach batch is started for it. */
   desk: Pick<OutreachDesk, "checkNew">;
+  v4Swipe: V4SwipeLibrary;
 }
 
 const id = z.string().min(1).max(64);
@@ -35,7 +37,7 @@ const test = (what: string) => z.strictObject({ passed: z.boolean(), note: line(
 const CANNOT_RENDER =
   "The studio makes one kind of picture: a static 4:5 ad. For this format the step it cannot do is rendering. It keeps the facts, the truth sheet, the ideas and a text spec.";
 
-export function batchTools({ batches, brands, facts, truth, reads, critic, done, copy, briefs, desk }: BatchToolDeps): ToolDefinition[] {
+export function batchTools({ batches, brands, facts, truth, reads, critic, done, copy, briefs, desk, v4Swipe }: BatchToolDeps): ToolDefinition[] {
   /** What a session needs to go on with a batch, from its id alone. */
   async function view(batch: Batch) {
     // A batch that saved a sheet keeps that version. A batch that has not yet sees the product's newest.
@@ -78,7 +80,7 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
       input: {
         kind: z
           .enum(BATCH_KINDS)
-          .describe("The kind of ad, in the owner's words for this batch. Ask him; there is no default. v1: the picture carries the logo and no words. v2: a headline and a subline set on the picture, with one ad each for top, middle and bottom of funnel. v3: a concept ad, one picture device and the line that points at it; he picks three concepts himself from all of them, with a rough of each."),
+          .describe("The kind of ad, in the owner's words for this batch. Ask him; there is no default. v1: the picture carries the logo and no words. v2: a headline and a subline set on the picture, with one ad each for top, middle and bottom of funnel. v3: a concept ad, one picture device and the line that points at it; he picks three concepts himself from all of them, with a rough of each. v4: winning-format adaptation built from Engine v4's isolated 544-ad swipe library, adapted strictly to the brand's real product and verified facts."),
         brandId: id,
         productId: id,
         format: z.enum(["static_4x5", "other"]).default("static_4x5"),
@@ -198,8 +200,10 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
               subline: line(120).optional().describe("v2: the subline."),
               altHeadline: line(120).optional().describe("v2: one other headline, as an option for the owner. Never more than one."),
               claims: z.array(z.strictObject({ text: line(300), factId: id })).max(6).optional().describe("v2: each claim the words make, with the saved fact that proves it."),
-              footnote: line(160).optional().describe("v2: the source line of a claim from a study, set small at the bottom."),
+              footnote: line(160).optional().describe("v2/v4: the source line of a claim from a study, set small at the bottom."),
               shows: z.array(line(20)).max(8).optional().describe('The real photo of each brand item and prop in the picture: "pack-1", "food-2", "prop-1". An ad with words must name them; a v1 idea may.'),
+              swipeRefId: id.optional().describe("v4: required ID of the isolated V4_SWIPE reference ad whose visual structure this idea adapts."),
+              formatArchetype: z.enum(V4_FORMAT_ARCHETYPES).optional().describe("v4: required winning-format archetype adapted from swipeRefId."),
             }),
           )
           .max(BURST_MAX),
@@ -216,7 +220,7 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
           throw new Refusal(`Read the owner's taste for this batch first. Not read yet: ${unread.join(", ")}. Call each with batchId "${batchId}".`);
         }
         const worded = hasWords(batch.kind);
-        const clean = ideas.map(({ references, stage, headline, subline, altHeadline, claims, footnote, shows, ...idea }) => ({
+        const clean = ideas.map(({ references, stage, headline, subline, altHeadline, claims, footnote, shows, swipeRefId, formatArchetype, ...idea }) => ({
           ...idea,
           references: references.map(({ url, ...ref }) => ({ ...ref, ...(url ? { url } : {}) })),
           ...(worded
@@ -224,6 +228,9 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
             : {}),
           // Real photos first holds for every kind: what an idea says it shows is kept, and checked again before each draft.
           ...(shows ? { shows } : {}),
+          ...(batch.kind === "v4"
+            ? { ...(swipeRefId ? { swipeRefId } : {}), ...(formatArchetype ? { formatArchetype } : {}) }
+            : {}),
         }));
         const product = await brands.product(batch.productId);
         const names = photoNames(product.photos);
@@ -236,6 +243,16 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
                 return missing.length > 0 ? [`Idea ${index + 1} shows ${missing.join(", ")}, and this product has no such photo. Its photos: ${names.join(", ") || "none"}.`] : [];
               }),
             ];
+        if (batch.kind === "v4") {
+          const refIds = [...new Set(clean.map((entry) => entry.swipeRefId).filter((v): v is string => Boolean(v)))];
+          const foundRefs = new Map(await Promise.all(refIds.map(async (refId) => [refId, await v4Swipe.get(refId)] as const)));
+          for (const [index, entry] of clean.entries()) {
+            const label = `Idea ${index + 1} ("${entry.title}")`;
+            if (!entry.swipeRefId) faults.push(`${label} is missing swipeRefId: every Engine v4 idea must reference a winning ad from v4_swipe_search.`);
+            else if (!foundRefs.get(entry.swipeRefId)) faults.push(`${label} names swipeRefId "${entry.swipeRefId}", which is not in the isolated v4 swipe library.`);
+            if (!entry.formatArchetype) faults.push(`${label} is missing formatArchetype: name the winning-format archetype adapted from swipeRefId.`);
+          }
+        }
         if (faults.length > 0) throw new Refusal(`The ideas are not saved. ${faults.join(" ")}`);
         const saved = clean.map((idea, index) => ({ id: `idea-${index + 1}`, ...idea }));
         if (worded) {

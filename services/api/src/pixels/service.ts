@@ -180,8 +180,8 @@ export class PixelService {
     const pack = packName ? photoNamed(product, packName) : undefined;
     if (input.pack && pack?.kind !== "pack") throw new Refusal(`This product has no pack photo named ${input.pack}.`);
     // A v2 ad for a packaged product always heroes at least one saved pack-* photo (never a standalone prop/partner item).
-    if (batch.kind === "v2" && firstPack && planProducts.length > 0 && !planProducts.some((entry) => !entry.photo || photoNamed(product, entry.photo)?.kind === "pack")) {
-      throw new Refusal("Every v2 skeleton for a packaged product must include at least one saved pack-* photo of the saved product, never a prop or partner item alone.");
+    if ((batch.kind === "v2" || batch.kind === "v4") && firstPack && planProducts.length > 0 && !planProducts.some((entry) => !entry.photo || photoNamed(product, entry.photo)?.kind === "pack")) {
+      throw new Refusal(`Every ${batch.kind} skeleton for a packaged product must include at least one saved pack-* photo of the saved product, never a prop or partner item alone.`);
     }
     // A product with no pack (a cake, a dish) is still built from real photos: each item of the plan names one.
     const named = (input.placement.plan as { products?: { photo?: string }[] } | undefined)?.products?.every((entry) => entry.photo);
@@ -784,7 +784,7 @@ export class PixelService {
     const layout = concept ? lockupLayout(concept.lockup, concept.ideaId, input.layout) : input.layout;
     return {
       ...layout,
-      minHead: layout.minHead ?? (batch.kind === "v2" ? 0.06 : 0.05),
+      minHead: layout.minHead ?? (batch.kind === "v2" || batch.kind === "v4" ? 0.06 : 0.05),
       fontKey: font.key,
       ...(sub && sub.key !== font.key ? { subFontKey: sub.key } : {}),
       // A variable font holds every weight in one file: the tool sets its weight axis. A file of one weight keeps its own.

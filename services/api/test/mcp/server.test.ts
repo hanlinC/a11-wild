@@ -44,7 +44,7 @@ describe("MCP server", () => {
   it("lists each tool with the JSON Schema of the input it accepts", async () => {
     const { body } = await send(rpc("tools/list"));
     const tools = Object.fromEntries(body.result.tools.map((tool: { name: string }) => [tool.name, tool]));
-    expect(Object.keys(tools)).toEqual(expect.arrayContaining(["rules_get", "whoami", "studio_status", "brand_logo_save", "product_photos_add"]));
+    expect(Object.keys(tools)).toEqual(expect.arrayContaining(["rules_get", "whoami", "studio_status", "brand_logo_save", "product_photos_add", "v4_swipe_search", "v4_swipe_get"]));
     expect(tools.product_photos_add.description).toMatch(/adds real photos to a saved product without making a new one.*existing photo names stay the same/i);
     expect(tools.pack_check.description).toContain("In a picture with two different packs, name the pack photo of the pack you measure.");
     expect(tools.pack_check.inputSchema.properties.photo).toMatchObject({ type: "string", pattern: "^pack-\\d{1,2}$" });
@@ -53,7 +53,7 @@ describe("MCP server", () => {
     expect(tools.rules_get.inputSchema).toMatchObject({
       type: "object",
       required: ["role", "kind"],
-      properties: { role: { enum: ["main", "writer", "art_director", "critic"] }, kind: { enum: ["v1", "v2", "v3"] } },
+      properties: { role: { enum: ["main", "writer", "art_director", "critic"] }, kind: { enum: ["v1", "v2", "v3", "v4"] } },
     });
     expect(tools.sample_write.inputSchema.required).toEqual(expect.arrayContaining(["title", "rulesVersion"]));
   });
@@ -103,7 +103,7 @@ describe("MCP server", () => {
 
   it("serves the pipeline as the prompt wild_ads, and its first step asks for brand and product", async () => {
     const list = await send(rpc("prompts/list"));
-    expect(list.body.result.prompts.map((prompt: { name: string }) => prompt.name)).toEqual(["outreach", "concept_ads", "headline_ads", "wild_ads"]);
+    expect(list.body.result.prompts.map((prompt: { name: string }) => prompt.name)).toEqual(["winning_format_adaptation", "outreach", "concept_ads", "headline_ads", "wild_ads"]);
 
     const { body } = await send(rpc("prompts/get", { name: "wild_ads" }));
     const text: string = body.result.messages[0].content.text;

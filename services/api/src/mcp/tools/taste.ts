@@ -6,6 +6,7 @@ import {
   type CanonScope,
   SHOWCASE_REEL_MAX_BYTES,
   SHOWCASE_UPLOAD_MAX_BYTES,
+  V4_FORMAT_ARCHETYPES,
 } from "@a11-wild/shared";
 import type { BatchReads } from "../../batch/reads.js";
 import type { BatchStore } from "../../batch/store.js";
@@ -21,6 +22,7 @@ import { LEARNING_LIST_MAX, type LearningStore } from "../../taste/learning.js";
 import { EVIDENCE_FOR_EVERY_BRAND, type ProposalStore } from "../../taste/proposals.js";
 import type { TasteLog } from "../../taste/log.js";
 import type { SwipeFile } from "../../taste/swipe.js";
+import type { V4SwipeLibrary } from "../../taste/v4-swipe.js";
 import { defineTool, Refusal, type ToolDefinition } from "../registry.js";
 import { teachesNothing } from "../../batch/state.js";
 
@@ -28,6 +30,7 @@ export interface TasteToolDeps {
   canon: CanonStore;
   tasteLog: TasteLog;
   swipe: SwipeFile;
+  v4Swipe: V4SwipeLibrary;
   reads: BatchReads;
   references: References;
   batches: BatchStore;
@@ -54,7 +57,7 @@ const batchId = z.string().min(1).max(64).optional().describe("The batch you rea
 
 const aBatch = (batch: Batch) => (batch.test ? "A test batch" : "An outreach batch");
 
-export function tasteTools({ canon, tasteLog, swipe, reads, references, batches, pictures, net, brands, learning, proposals, brandNotes, showcase, made }: TasteToolDeps): ToolDefinition[] {
+export function tasteTools({ canon, tasteLog, swipe, v4Swipe, reads, references, batches, pictures, net, brands, learning, proposals, brandNotes, showcase, made }: TasteToolDeps): ToolDefinition[] {
   /** A scope that names a brand names one the studio has. */
   async function checked(input: { kind: CanonScope["kind"]; brandId?: string | undefined } | undefined): Promise<CanonScope> {
     const found = scopeOf(input);
@@ -267,6 +270,57 @@ export function tasteTools({ canon, tasteLog, swipe, reads, references, batches,
         swipe.add({ title, why, source, savedBy: context.user.email, ...(sourceUrl ? { sourceUrl } : {}), ...(tags ? { tags } : {}) }),
     }),
     defineTool({
+      name: "v4_swipe_search",
+      description:
+        "Searches Engine v4's isolated winning-format swipe library (544 proven DTC static ads mirrored in our AWS backend, never mixed into v1/v2/v3 swipe_search). Free. Call with batchId before ideas_save on a v4 batch to pick winning formats to adapt.",
+      input: {
+        query: z.string().max(200).optional().describe("Keywords across brand, category, hook, angle, copy, or archetype."),
+        category: z.string().max(80).optional().describe("Filter by category substring (e.g. 'Health', 'Beauty', 'Food', 'Supplements')."),
+        archetype: z.enum(V4_FORMAT_ARCHETYPES).optional().describe("Filter by winning-format archetype."),
+        minDays: z.number().int().min(0).max(5000).optional().describe("Minimum days the ad has run live (longevity filter)."),
+        includeUnavailable: z.boolean().default(false).describe("Include records whose source image could not be mirrored."),
+        limit: z.number().int().min(1).max(50).default(20),
+        batchId,
+      },
+      handler: async ({ query, category, archetype, minDays, includeUnavailable, limit, batchId }) => {
+        const result = await v4Swipe.search({
+          ...(query !== undefined ? { query } : {}),
+          ...(category !== undefined ? { category } : {}),
+          ...(archetype !== undefined ? { archetype } : {}),
+          ...(minDays !== undefined ? { minDays } : {}),
+          includeUnavailable,
+          limit,
+        });
+        await reads.mark(batchId, "v4_swipe");
+        return {
+          total: result.total,
+          categories: result.categories,
+          archetypes: result.archetypes,
+          items: result.items.map(({ sourceMediaUrl: _s, sourceLogoUrl: _l, ...item }) => item),
+        };
+      },
+    }),
+    defineTool({
+      name: "v4_swipe_get",
+      description:
+        "Fetches one Engine v4 winning-format swipe reference by ID with short-lived presigned S3 GET URLs (mediaUrl, logoUrl) so you can study the visual structure before adapting it to the client's real product and verified facts. Free.",
+      input: { id },
+      handler: async ({ id: swipeId }) => {
+        const item = await v4Swipe.get(swipeId);
+        if (!item) throw new Refusal(`No Engine v4 swipe reference with id "${swipeId}" was found.`);
+        const [mediaUrl, logoUrl] = await Promise.all([
+          item.mediaKey ? pictures.viewUrl(item.mediaKey) : Promise.resolve(undefined),
+          item.logoKey ? pictures.viewUrl(item.logoKey) : Promise.resolve(undefined),
+        ]);
+        const { sourceMediaUrl: _s, sourceLogoUrl: _l, ...publicItem } = item;
+        return {
+          ...publicItem,
+          ...(mediaUrl ? { mediaUrl } : {}),
+          ...(logoUrl ? { logoUrl } : {}),
+        };
+      },
+    }),
+    defineTool({
       name: "references_get",
       description:
         "The owner's reference ads for this batch's kind of ad: finished ads he holds up as the bar, each with a link that opens the picture for a few minutes and a line on what it does. Free. Open each picture and look at it before you write ideas, before you write a render prompt, and before you judge. For an ad with words (v2) they are the bar for the idea, the words, the type and the craft, and ideas_save needs this read. For v1 they are loose examples of usable work, never a template. A reference shows a level, not a layout to copy: never reuse its idea, its words or its scene.",
@@ -293,7 +347,7 @@ export function tasteTools({ canon, tasteLog, swipe, reads, references, batches,
         "Saves an ad as one of the owner's references, when he says a finished ad is the bar for a kind of ad. Owner only. The studio copies the picture to its private store.",
       input: {
         url: z.string().max(2000).describe("The picture's https address on a public host."),
-        kinds: z.array(z.enum(BATCH_KINDS)).min(1).max(3).describe("The kinds of ad it is a reference for."),
+        kinds: z.array(z.enum(BATCH_KINDS)).min(1).max(4).describe("The kinds of ad it is a reference for."),
         brand: z.string().min(1).max(80),
         title: z.string().min(1).max(200).describe("The ad's headline, or a short name for an ad with no words."),
         why: z.string().min(1).max(500).describe("What the ad does, in one or two lines."),
@@ -334,7 +388,7 @@ export function tasteTools({ canon, tasteLog, swipe, reads, references, batches,
         brand: words(80),
         title: words(200),
         why: words(500),
-        kinds: z.array(z.enum(BATCH_KINDS)).min(1).max(3),
+        kinds: z.array(z.enum(BATCH_KINDS)).min(1).max(4),
         loose: z.boolean().default(false),
       },
       writes: true,

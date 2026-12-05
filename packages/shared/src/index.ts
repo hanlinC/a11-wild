@@ -254,9 +254,42 @@ export const BATCH_STATES = [
 ] as const;
 export type BatchState = (typeof BATCH_STATES)[number];
 
-/** `v1`: the picture carries the logo and no words. `v2` and `v3`: a headline and a subline are set on it. */
-export const BATCH_KINDS = ["v1", "v2", "v3"] as const;
+/** `v1`: logo only, no words. `v2`: headline ads. `v3`: concept ads. `v4`: winning-format adaptation (isolated v4 swipe library). */
+export const BATCH_KINDS = ["v1", "v2", "v3", "v4"] as const;
 export type BatchKind = (typeof BATCH_KINDS)[number];
+
+export const V4_FORMAT_ARCHETYPES = [
+  "us-vs-them",
+  "annotated-callout",
+  "social-proof",
+  "editorial-headline",
+  "offer-anchor",
+  "before-after",
+  "product-hero",
+  "ugc-native",
+] as const;
+export type V4FormatArchetype = (typeof V4_FORMAT_ARCHETYPES)[number];
+
+/** One static ad in Engine v4's isolated winning-format swipe library (stored under pk = V4_SWIPE, S3 prefix v4-swipe/). */
+export interface V4SwipeItem {
+  id: string;
+  brand: string;
+  category: string;
+  rank: number;
+  launch: string;
+  days: number;
+  trend: string;
+  hook: string;
+  angle: string;
+  copy: string;
+  archetype: V4FormatArchetype;
+  mediaKey?: string;
+  logoKey?: string;
+  mediaStatus: "stored" | "unavailable";
+  sourceMediaUrl: string;
+  sourceLogoUrl?: string;
+  importedAt: string;
+}
 
 export const FUNNEL_STAGES = ["tof", "mof", "bof"] as const;
 /** Top, middle and bottom of the funnel. */
@@ -354,6 +387,10 @@ export interface Idea {
   shows?: string[];
   /** What makes the idea a concept. An idea of a v3 batch has it. */
   concept?: ConceptPart;
+  /** Engine v4 only: the V4_SWIPE reference ad ID whose visual format is adapted. */
+  swipeRefId?: string;
+  /** Engine v4 only: the winning-format archetype adapted from the reference. */
+  formatArchetype?: V4FormatArchetype;
 }
 
 export const INSIGHT_BASES = ["evidence", "interpretation", "hypothesis"] as const;
