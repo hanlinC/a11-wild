@@ -100,9 +100,30 @@ async function fetchImageBytes(url) {
         }
         throw new Error(`HTTP ${res.status}`);
       }
-      const buf = Buffer.from(await res.arrayBuffer());
-      if (buf.length === 0 || buf.length > MAX_BYTES) {
-        return { ok: false, reason: `invalid size ${buf.length}` };
+      const contentLength = Number(res.headers.get("content-length") ?? "0");
+      if (Number.isFinite(contentLength) && contentLength > MAX_BYTES) {
+        await res.body?.cancel();
+        return { ok: false, reason: `content-length exceeds max (${contentLength})` };
+      }
+      if (!res.body) {
+        return { ok: false, reason: "empty response body" };
+      }
+      const reader = res.body.getReader();
+      const chunks = [];
+      let total = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_BYTES) {
+          await reader.cancel();
+          return { ok: false, reason: `body exceeds max bytes (>${MAX_BYTES})` };
+        }
+        chunks.push(Buffer.from(value));
+      }
+      const buf = Buffer.concat(chunks, total);
+      if (buf.length === 0) {
+        return { ok: false, reason: "invalid size 0" };
       }
       const detected = detectImageType(buf);
       if (!detected) {
