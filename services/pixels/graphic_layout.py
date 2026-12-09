@@ -39,7 +39,7 @@ WORDS = {
     "stat-frame": {"a": ((0.08, 0.15, 0.92, 0.32), "center", None), "b": ((0.08, 0.50, 0.92, 0.66), "center", None), "c": ((0.07, 0.15, 0.93, 0.32), "left", 0.07)},
     "offer-anchor": {"a": ((0.08, 0.15, 0.92, 0.32), "center", None), "b": ((0.07, 0.15, 0.52, 0.46), "left", 0.07), "c": ((0.08, 0.15, 0.92, 0.32), "center", None)},
     "us-vs-them": {"a": ((0.08, 0.15, 0.92, 0.30), "center", None), "b": ((0.07, 0.15, 0.93, 0.30), "left", 0.07), "c": ((0.08, 0.15, 0.92, 0.30), "center", None)},
-    "annotated-callout": {"a": ((0.08, 0.15, 0.92, 0.31), "center", None), "b": ((0.07, 0.15, 0.93, 0.31), "left", 0.07), "c": ((0.08, 0.74, 0.92, 0.93), "center", None)},
+    "annotated-callout": {"a": ((0.08, 0.15, 0.92, 0.38), "center", None), "b": ((0.07, 0.15, 0.93, 0.38), "left", 0.07), "c": ((0.08, 0.15, 0.92, 0.36), "center", None)},
     "social-proof": {"a": ((0.08, 0.15, 0.92, 0.31), "center", None), "b": ((0.08, 0.15, 0.92, 0.31), "center", None), "c": ((0.07, 0.15, 0.93, 0.31), "left", 0.07)},
 }
 TEMPLATES = tuple(WORDS)
@@ -99,6 +99,7 @@ class Plate:
         self.wght, self.sub_wght = spec.get("wght"), spec.get("subWght")
         self.im = Image.new("RGB", (self.W, self.H), self.bg)
         self.draw = ImageDraw.Draw(self.im)
+        self.solid = Image.new("L", (self.W, self.H), 0)  # where a pack stands, so a pointer can end on the pack itself
         self.parts = []  # (name, box in px, the part it stands on or None, bleed, group)
         self.group = None  # parts of one group (a price and the price before it) need no gap between them, only no overlap
         self.template = spec["template"]
@@ -175,11 +176,14 @@ class Plate:
         self.part(name, ink, parent)
         return ink, size
 
-    def products(self, name, place, pieces, parent=None, between=0.03):
-        """Stands the cutouts in a row in a place: each as large as fits, on one base line, with a contact shadow under it."""
+    def products(self, name, place, pieces, parent=None, between=0.03, middle=False):
+        """Stands the cutouts in a row in a place: each as large as fits, on one base line, with a contact shadow under it.
+        `middle` lifts a pack that is lower than its place to the middle of it, so no empty band is left over a squat pack."""
         x0, y0, x1, y1 = self.px(place)
         gap = between * self.W
         scale = min((y1 - y0) / max(p.height for p in pieces), (x1 - x0 - gap * (len(pieces) - 1)) / sum(p.width for p in pieces))
+        if middle:
+            y1 -= round((y1 - y0 - scale * max(p.height for p in pieces)) / 2)
         sized = [p.resize((max(1, round(p.width * scale)), max(1, round(p.height * scale))), Image.Resampling.LANCZOS) for p in pieces]
         width = sum(p.width for p in sized) + gap * (len(sized) - 1)
         x = (x0 + x1 - width) / 2
@@ -208,6 +212,7 @@ class Plate:
         self.im.paste(Image.new("RGB", self.im.size, dark), (0, 0), Image.fromarray(np.maximum(np.asarray(soft), np.asarray(tight))))
         for piece, left, top in spots:
             self.im.paste(piece, (left, top), piece)
+            self.solid.paste(piece.getchannel("A"), (left, top))
         self.draw = ImageDraw.Draw(self.im)
         box = (round((x0 + x1 - width) / 2), min(top for _, _, top in spots), round((x0 + x1 + width) / 2), y1)
         self.part(name, box, parent)
@@ -449,35 +454,56 @@ def us_vs_them(p, v, pieces, items):
     p.products("product", (0.36, 0.76, 0.64, 0.95) if v == "a" else (0.07, 0.42, 0.38, 0.93), pieces)
 
 
+def pointer(p, cy, x_from, box):
+    """A line from a callout to the pack: it ends on the pack itself, with a dot a little inside its edge at that height."""
+    y0, y1 = box[1] + 0.06 * (box[3] - box[1]), box[3] - 0.06 * (box[3] - box[1])
+    cy = min(max(cy, y0), y1)
+    row = np.flatnonzero(np.asarray(p.solid)[round(cy), box[0]:box[2]] > 128)
+    left = x_from < (box[0] + box[2]) / 2
+    edge = box[0] + (row[0] if left else row[-1]) if len(row) else (box[0] if left else box[2])
+    x_to = edge + (0.022 if left else -0.022) * p.W
+    width, r = max(2, round(0.0024 * p.H)), 0.008 * p.H
+    p.draw.line((x_from, cy, x_to, cy), fill=p.accent, width=width)
+    # a ring of the background colour keeps the dot clear on a pack of any colour
+    p.draw.ellipse((x_to - r * 1.5, cy - r * 1.5, x_to + r * 1.5, cy + r * 1.5), fill=p.bg)
+    p.draw.ellipse((x_to - r, cy - r, x_to + r, cy + r), fill=p.accent)
+
+
 def annotated_callout(p, v, pieces, items):
     notes = rows_of(items, "callouts", 3, 4, {"text": 44}, "callouts, each a saved fact about the product in a few words")
-    if v == "b":
-        box = p.products("product", (0.07, 0.38, 0.45, 0.93), pieces)
-        step = (0.93 - 0.38) / len(notes)
+    if v == "c":
+        # the pack alone under the words, and the callouts under it as short columns, each under a rule of the accent
+        p.products("product", (0.22, 0.4, 0.78, 0.7), pieces, middle=True)
+        across = 2 if len(notes) == 4 else len(notes)
+        gap = 0.04
+        col = (0.86 - gap * (across - 1)) / across
         for i, note in enumerate(notes):
-            y = 0.38 + i * step
-            ink, _ = p.text(f"callout {i + 1}", (0.58, y, 0.93, y + step - 0.02), note["text"], p.ink, 0.03, 0.02, lines=3, valign="center")
-            cy = (ink[1] + ink[3]) / 2
-            p.draw.line((box[2] + 0.025 * p.W, cy, 0.56 * p.W, cy), fill=p.accent, width=max(2, round(0.0024 * p.H)))
-            r = 0.007 * p.H
-            p.draw.ellipse((box[2] + 0.025 * p.W - r, cy - r, box[2] + 0.025 * p.W + r, cy + r), fill=p.accent)
+            x, y = 0.07 + (i % across) * (col + gap), (0.745 if len(notes) == 4 else 0.79) + (i // across) * 0.1
+            x0, y0, x1, _ = p.px((x + col / 2 - 0.03, y, x + col / 2 + 0.03, 0))
+            p.draw.rectangle((x0, y0, x1, y0 + round(0.005 * p.H)), fill=p.loud)
+            p.text(f"callout {i + 1}", (x, y + 0.024, x + col, y + (0.095 if len(notes) == 4 else 0.15)), note["text"], p.ink, 0.03, 0.021, lines=2 if len(notes) == 4 else 3, align="center")
         return
-    top = 0.4 if v == "a" else 0.15
-    bottom = 0.93 if v == "a" else 0.67
-    box = p.products("product", (0.34, top, 0.66, bottom), pieces)
-    sides = [notes[0::2], notes[1::2]]
+    if v == "b":
+        box = p.products("product", (0.07, 0.44, 0.55, 0.93), pieces, middle=True)
+        sides = [[], notes]
+    else:
+        box = p.products("product", (0.3, 0.44, 0.7, 0.93), pieces, middle=True)
+        sides = [notes[0::2], notes[1::2]]
+    top, height = box[1] / p.H, (box[3] - box[1]) / p.H
     for s, group in enumerate(sides):
-        step = (bottom - top) / len(group)
+        if not group:
+            continue
+        # the callouts stand beside the pack, spread over its own height, so each line meets the pack
+        step = max(height / len(group), 0.1)
+        start = top + (height - step * len(group)) / 2
         for i, note in enumerate(group):
-            y = top + i * step + 0.02
-            place = (0.06, y, 0.28, y + step - 0.04) if s == 0 else (0.72, y, 0.94, y + step - 0.04)
-            ink, _ = p.text(f"callout {s * 2 + i + 1}" if len(sides[0]) == len(sides[1]) else f"callout {s}-{i + 1}", place, note["text"], p.ink, 0.027, 0.019, lines=4, valign="center", align="left" if s else "right")
-            cy = (ink[1] + ink[3]) / 2
-            x_from = ink[0] - 0.012 * p.W if s else ink[2] + 0.012 * p.W
-            x_to = box[2] + 0.012 * p.W if s else box[0] - 0.012 * p.W
-            p.draw.line((x_from, cy, x_to, cy), fill=p.accent, width=max(2, round(0.0024 * p.H)))
-            r = 0.007 * p.H
-            p.draw.ellipse((x_to - r, cy - r, x_to + r, cy + r), fill=p.accent)
+            y = start + i * step
+            if v == "b":
+                place, size, least, align = (0.64, y + 0.008, 0.94, y + step - 0.008), 0.032, 0.022, "left"
+            else:
+                place, size, least, align = ((0.05, y + 0.008, 0.26, y + step - 0.008), 0.028, 0.02, "right") if s == 0 else ((0.74, y + 0.008, 0.95, y + step - 0.008), 0.028, 0.02, "left")
+            ink, _ = p.text(f"callout {s + 1}-{i + 1}", place, note["text"], p.ink, size, least, lines=3, valign="center", align=align)
+            pointer(p, (ink[1] + ink[3]) / 2, ink[0] - 0.014 * p.W if align == "left" else ink[2] + 0.014 * p.W, box)
 
 
 def social_proof(p, v, pieces, items):
