@@ -331,7 +331,7 @@ export class PixelService {
       if (!palette.has(hex(colour))) throw new Refusal(`${name} ${hex(colour)} is not in the brand's saved palette (${[...palette].join(", ")}). A layout is set in the brand's own colours, or on white.`);
     }
     // What a remake prints is checked as the items of a fixed layout are: each number and price is in a named fact.
-    const printed = (composition?.parts ?? []).flatMap((part) => [part.text, part.price, part.was]).filter((text): text is string => typeof text === "string" && text.trim().length > 0);
+    const printed = (composition?.parts ?? []).flatMap((part) => [part.text, part.price, part.was, part.kind === "stars" && typeof part.rating === "number" ? `Rated ${part.rating}` : undefined]).filter((text): text is string => typeof text === "string" && text.trim().length > 0);
     const items: LayoutItems = composition ? { callouts: printed.map((text) => ({ text })) } : (input.items ?? {});
     const known = await facts.list(batch.productId);
     const unknown = (input.facts ?? []).filter((factId) => !known.some((fact) => fact.id === factId));
@@ -342,7 +342,10 @@ export class PixelService {
     const product = await brands.product(batch.productId);
     const names = input.products ?? (idea.shows ?? []).filter((name) => name.startsWith("pack-")).slice(0, 1);
     const most = composition ? 3 : (LAYOUT_PRODUCTS[template as V4LayoutFormat] ?? 1);
-    if (names.length < 1 || names.length > most) throw new Refusal(`The ${template ?? "remake"} layout shows ${most > 1 ? `1 to ${most} real photos` : "one real photo"} of the product. Name ${most > 1 ? "them" : "it"} in products, from the idea's shows.`);
+    // A remake of a reference made of words alone has no pack part, and so needs no photo.
+    const wordsOnly = !!composition && !composition.parts.some((part) => part.kind === "pack");
+    if (wordsOnly && names.length > 0) throw new Refusal(`The composition has no pack part, and products names ${names.join(", ")}. Give a pack part for each photo, or leave products empty for a remake made of words alone.`);
+    if (!wordsOnly && (names.length < 1 || names.length > most)) throw new Refusal(`The ${template ?? "remake"} layout shows ${most > 1 ? `1 to ${most} real photos` : "one real photo"} of the product. Name ${most > 1 ? "them" : "it"} in products, from the idea's shows.`);
     // An idea that shows the pack keeps it in the ad: a detail photo alone is not the product the buyer looks for.
     const packs = (idea.shows ?? []).filter((name) => name.startsWith("pack-"));
     if (packs.length > 0 && !names.some((name) => packs.includes(name))) throw new Refusal(`Idea ${idea.id} shows the pack (${packs.join(", ")}). Name a pack photo in products: a layout does not leave the pack out.`);

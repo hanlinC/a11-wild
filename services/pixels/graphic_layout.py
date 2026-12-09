@@ -736,8 +736,8 @@ def compose(spec, out):
     parts = comp.get("parts")
     if not isinstance(parts, list) or not 1 <= len(parts) <= 16 or any(not isinstance(part, dict) or part.get("kind") not in PART_KINDS for part in parts):
         sys.exit(f"composition.parts is 1 to 16 parts, each with kind: {', '.join(PART_KINDS)}")
-    if not any(part["kind"] == "pack" for part in parts):
-        sys.exit("a remake shows the real pack: give one part of kind pack or more")
+    if not any(part["kind"] in ("pack", "text", "price") for part in parts):
+        sys.exit("a remake shows the real pack, or is made of words: give one part of kind pack, text or price or more")
     words, logo = comp.get("words"), comp.get("logo")
     if not isinstance(words, dict) or not isinstance(logo, dict):
         sys.exit("composition needs words (at, align) and logo (x, top, width): the places type_set fills")

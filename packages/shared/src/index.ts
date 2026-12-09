@@ -1605,6 +1605,8 @@ export interface OutreachCandidate {
   viewUrl: string;
   /** Why this draft cannot be picked yet: it has no words, or he refused its full-size version. Never a check. */
   blocked?: string;
+  /** The winning ad the idea of this draft remakes (Engine v4). Shown beside the drafts; never a pick. */
+  reference?: { id: string; brand: string; viewUrl: string };
   /** What the checks found in this draft, in plain words: it blocks nothing, and the owner reads it before he picks. */
   warning?: string;
   /** The same, one line for each thing the checks found, so a page can count them and list them. */

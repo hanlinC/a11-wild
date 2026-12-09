@@ -881,7 +881,9 @@ def build_layout(job):
     """The plate of an Engine v4 ad, built in code from real cutouts on a flat brand colour. No image model is called."""
     given = job.input
     products = given.get("products")
-    if not isinstance(products, list) or not 1 <= len(products) <= 3 or any(not isinstance(product, dict) for product in products):
+    if given.get("composition") is not None and not products:
+        products = []
+    if not isinstance(products, list) or not (1 if given.get("composition") is None else 0) <= len(products) <= 3 or any(not isinstance(product, dict) for product in products):
         raise Refused("A layout shows one to three real photos of the product.")
     pieces, fetched = [], {}
     for product in products:

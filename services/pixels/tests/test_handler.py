@@ -781,6 +781,10 @@ class Layout(unittest.TestCase):
                 self.assertFalse(bad["ok"], name)
                 self.assertIn(said, bad["error"])
         # packs of one group are one stack
+        # A reference made of words alone is remade with no photo.
+        alone = self.remake([{"kind": "repeat", "text": "One a day", "at": [0.075, 0.42, 0.9, 0.8], "rows": 4, "align": "left"},
+                             {"kind": "text", "text": "One sachet a day.", "at": [0.075, 0.82, 0.6, 0.86], "size": 0.026, "lines": 1}], products=[])
+        self.assertTrue(alone["ok"], alone)
         stack = self.remake([{**pack, "cx": 0.6, "group": "s"}, {**pack, "cx": 0.78, "group": "s"}])
         self.assertTrue(stack["ok"], stack)
 

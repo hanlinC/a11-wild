@@ -259,6 +259,9 @@ describe("Engine v4: graphic layouts built in code", () => {
     (wrong.parts[1] as { price: string }).price = "S$39";
     expect(await layout(bof.id, "a", { composition: wrong })).toMatchObject({ ok: false, error: expect.stringMatching(/39/) });
     expect(await layout(bof.id, "a", { composition: { ...composition(8), parts: [{ kind: "pack", cx: 0.5, base: 0.9, height: 0.5, colour: "FF0000" }] } })).toMatchObject({ ok: false });
+    // A rating no saved fact holds is not drawn as stars; a composition with no pack part takes no photo.
+    expect(await layout(bof.id, "a", { composition: { ...composition(8), parts: [composition(8).parts[0], { kind: "stars", rating: 4.7, at: [0.08, 0.5, 0.4, 0.56] }] } })).toMatchObject({ ok: false, error: expect.stringMatching(/4\.7/) });
+    expect(await layout(bof.id, "a", { composition: { ...composition(8), parts: [{ kind: "text", text: "Kaya on toast.", at: [0.08, 0.5, 0.6, 0.6], size: 0.03 }] } })).toMatchObject({ ok: false, error: expect.stringMatching(/no pack part/) });
     expect(await layout(bof.id, "a", { composition: { ...composition(8), parts: [{ kind: "pack", photo: 1, cx: 0.5, base: 0.9, height: 0.5 }] } })).toMatchObject({ ok: false, error: expect.stringMatching(/photo/) });
     expect(studio.pixels.events.filter((event) => event.tool === "layout_build")).toHaveLength(0);
 
