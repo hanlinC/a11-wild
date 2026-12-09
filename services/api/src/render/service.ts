@@ -171,6 +171,8 @@ export class RenderService {
     const { batches, brands, images, renders, ledger, fal, pictures, finals } = this.deps;
     let batch = await batches.get(input.batchId);
     if (batch.format !== "static_4x5") throw new Refusal("This batch ends with a text spec: the studio renders a static 4:5 picture only.");
+    // Owner, 06-12-2026: the first v4 boards put real packs into generated rooms. A v4 ad is a graphic, and no model makes a part of it.
+    if (batch.kind === "v4") throw new Refusal("A winning-format ad (v4) is not rendered by the image model: it is a layout built in code from the real photos. Build each draft, and each final, with layout_build.");
     const note = input.prompt?.trim() ?? "";
     if (input.kind !== "final" && note.length < 20) {
       throw new Refusal("Describe the scene in plain words (at least 20 characters).");
@@ -281,7 +283,7 @@ export class RenderService {
         if (mine.some((render) => render.id !== redoOf && render.fromId === from?.id)) {
           throw new Refusal("R23: each draft of an idea comes from its own skeleton. This skeleton already has a draft of this idea. Make another skeleton, with another camera, crop or scale.");
         }
-      } else if (hasPack && (batch.kind === "v2" || batch.kind === "v4")) {
+      } else if (hasPack && batch.kind === "v2") {
         // v1 wild ads and v3 concept ads may draw directly from real product/food/prop photos (without a skeleton) when no pack lock is needed.
         throw new Refusal("R29: this product has a pack photo, so each draft is built round a skeleton that holds the real pack. Make one with skeleton_make and give its id as fromId.");
       } else if (batch.kind === "v1") {

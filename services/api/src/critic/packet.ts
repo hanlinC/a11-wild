@@ -50,7 +50,7 @@ export function ideasPacket(common: Common, ideas: Idea[]) {
 export function burstPacket(common: Common, ideas: Idea[], kind: BatchKind = "v2") {
   const readFirst =
     kind === "v4"
-      ? 'Before you judge: rules_get with role "critic" and kind "v4", then canon_get, taste_log, references_get with kind "v4", and v4_swipe_search / v4_swipe_get (for the cited swipeRefId formats). Judge from this packet and those reads only. Do not call batch_get or board_show: they hold the author\'s own notes.'
+      ? 'Before you judge: rules_get with role "critic" and kind "v4", then canon_get, taste_log, references_get with kind "v4", and v4_swipe_search / v4_swipe_get (for the cited swipeRefId formats). Judge from this packet and those reads only. Do not call batch_get or board_show: they hold the author\'s own notes. A v4 ad is a graphic layout built in code (a real pack cutout on a flat brand colour, with the parts of its format), not a photograph: judge the format, the hierarchy and the words, and ignore any staging test that needs a scene. Choose three ideas of three different formatArchetype values, or the studio refuses your choice. Choose a format only when the idea\'s own claims can fill it (a price for offer-anchor, a real review for social-proof, one number for stat-frame, true differences for us-vs-them).'
       : `${READ_FIRST} Also read references_get with this batch's kind: the owner's own proud ads are the bar.`;
   return {
     step: "ideas" satisfies CriticStep,

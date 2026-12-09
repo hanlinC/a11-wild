@@ -3,7 +3,7 @@ import type { MemoryPictures } from "./pictures.js";
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0]);
 
-type Answer = { ok: true; line?: string; passed?: boolean } | { ok: false; error: string } | "silent";
+type Answer = { ok: true; line?: string; passed?: boolean; set?: Record<string, unknown> } | { ok: false; error: string } | "silent";
 
 /**
  * A pixel function in memory. It writes its result into the picture store as the real one does.

@@ -1,12 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import type { Batch, BatchImage, ImageKind, Lockup, PixelJob, PixelTool } from "@a11-wild/shared";
+import { type Batch, type BatchImage, type Fact, type ImageKind, type Lockup, type PixelJob, type PixelTool, V4_LAYOUT_FORMATS, type V4LayoutFormat, type V4LayoutVariant } from "@a11-wild/shared";
 import type { BatchStore } from "../batch/store.js";
 import { hasWords } from "../batch/state.js";
 import { type BoardService, countedOf, finishOf, pickedStamp, REPAIR_KINDS } from "../board/service.js";
 import { fontOf } from "../brand/fonts.js";
 import type { CopyStore } from "../copy/store.js";
-import { photoNamed, roughPackReferences } from "../render/service.js";
+import { FINALS_PER_IDEA, photoNamed, roughPackReferences } from "../render/service.js";
+import type { CriticStore } from "../critic/store.js";
+import type { FactStore } from "../facts/store.js";
+import { namesOffer, unprovenNumbers } from "../ideas/checks.js";
 import type { BrandStore } from "../brand/store.js";
 import { PACK_CHECK, type CheckStore } from "../checks/store.js";
 import type { ImageStore } from "../images/store.js";
@@ -50,6 +53,8 @@ interface Deps {
   pictures: Pictures;
   copy: CopyStore;
   directions: DirectionStore;
+  facts: FactStore;
+  critic: CriticStore;
   /** Missing where the pixel function is not deployed. */
   runner: PixelRunner | undefined;
   now: () => Date;
@@ -62,6 +67,72 @@ interface PixelResult {
   passed?: boolean;
   imageKey?: string;
   error?: string;
+  /** From layout_build: where the words and the logo go on the layout. */
+  set?: Record<string, unknown>;
+}
+
+/** What a layout of Engine v4 prints beside the words of the ad. Each part is a saved fact of the product. */
+export interface LayoutItems {
+  kicker?: string;
+  stat?: string;
+  label?: string;
+  price?: string;
+  was?: string;
+  note?: string;
+  ours?: string;
+  theirs?: string;
+  rows?: { ours: string; theirs: string }[];
+  callouts?: { text: string }[];
+  quote?: string;
+  by?: string;
+  rating?: string;
+  count?: string;
+}
+
+export interface LayoutInput {
+  batchId: string;
+  ideaId: string;
+  variant: V4LayoutVariant;
+  /** A final: the draft the owner picked. Everything else of the call is then not used. */
+  fromId?: string;
+  bg?: string;
+  ink?: string;
+  accent?: string;
+  items?: LayoutItems;
+  /** The saved facts that hold what the items say. */
+  facts?: string[];
+  products?: string[];
+  family?: string;
+  weight: number;
+  subFamily?: string;
+  subWeight: number;
+}
+
+const LAYOUT_STATES = ["worded", "priced", "drafting"];
+const LAYOUT_SIZES = { draft: [1024, 1280], final: [1536, 1920] } as const;
+const LAYOUT_PRODUCTS: Partial<Record<V4LayoutFormat, number>> = { "offer-anchor": 3 };
+const DASH = /[\u2012-\u2015\u2212]/;
+const flat = (text: string) => text.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d"]/g, "").replace(/\s+/g, " ").trim();
+const hex = (colour: string) => colour.replace("#", "").toUpperCase();
+const itemTexts = (items: LayoutItems): string[] =>
+  [items.kicker, items.stat, items.label, items.price, items.was, items.note, items.ours, items.theirs, items.quote, items.by, items.rating, items.count, ...(items.rows ?? []).flatMap((row) => [row.ours, row.theirs]), ...(items.callouts ?? []).map((entry) => entry.text)].filter(
+    (text): text is string => Boolean(text?.trim()),
+  );
+
+/** The true-or-false faults of what a layout prints: a dash, an offer on a top-of-funnel ad, a number or a buyer's words that no named fact holds. */
+export function layoutFaults(items: LayoutItems, proof: Pick<Fact, "claim" | "quote">[], stage?: string): string[] {
+  const texts = itemTexts(items);
+  const all = texts.join(" ");
+  const faults: string[] = [];
+  if (DASH.test(all)) faults.push("the items hold a dash (an em dash or an en dash): write two sentences, or a comma");
+  if (texts.length > 0 && proof.length === 0) faults.push("name in facts the saved fact that holds each item (facts_list gives them): a layout prints saved facts only");
+  if (stage === "tof" && namesOffer(all)) faults.push("a top-of-funnel ad names no price, saving or delivery offer");
+  const unproven = unprovenNumbers(all, proof);
+  if (unproven.length > 0) faults.push(`no fact named in facts holds the number ${unproven.join(", ")}`);
+  if (items.quote && !proof.some((fact) => flat(fact.quote).includes(flat(items.quote as string).replace(/[.!?]+$/, "")))) {
+    faults.push("the quote is not in the exact words of a named fact: a buyer's words are printed as the source wrote them, or not at all");
+  }
+  return faults;
 }
 
 interface PackHint {
@@ -137,7 +208,7 @@ export class PixelService {
     tool: PixelTool,
     batchId: string,
     input: Record<string, unknown>,
-    about: { imageId?: string; out?: Omit<NonNullable<StoredJob["out"]>, "key"> },
+    about: { imageId?: string; out?: Omit<NonNullable<StoredJob["out"]>, "key">; layout?: NonNullable<StoredJob["layout"]> },
   ): Promise<PixelView> {
     const { jobs, runner } = this.deps;
     if (!runner) throw new Refusal("The pixel tools are not deployed in this studio.");
@@ -150,6 +221,7 @@ export class PixelService {
       resultKey: `jobs/${batchId}/${id}.json`,
       ...(about.imageId ? { imageId: about.imageId } : {}),
       ...(about.out ? { out: { ...about.out, key: `batches/${batchId}/${about.out.kind}s/${id}.jpg` } } : {}),
+      ...(about.layout ? { layout: about.layout } : {}),
     });
     await runner.start({ jobId: id, batchId, tool, input, resultKey: job.resultKey, ...(job.out ? { outKey: job.out.key } : {}) });
     return { ...jobView(job), next: "pixel_status reads the result. It takes a few seconds." };
@@ -161,6 +233,7 @@ export class PixelService {
   async skeleton(input: { batchId: string; ideaId: string; placement: Record<string, unknown>; pack?: string }): Promise<PixelView> {
     const { batches } = this.deps;
     const batch = await batches.get(input.batchId);
+    if (batch.kind === "v4") throw new Refusal("A winning-format ad (v4) has no skeleton and no render: it is a layout built in code from the real photos. Build each draft with layout_build.");
     if (!SKELETON_STATES.includes(batch.state)) throw new Refusal(`A skeleton is made before a draft. This batch is at "${batch.state}".`);
     if (!(await batches.ideas(batch.id)).some((idea) => idea.id === input.ideaId)) throw new Refusal(`This batch has no idea ${input.ideaId}.`);
     if (!input.placement.plan && !input.placement.bg) throw new Refusal("A skeleton needs the canvas colour (bg), or a plan that has one.");
@@ -180,7 +253,7 @@ export class PixelService {
     const pack = packName ? photoNamed(product, packName) : undefined;
     if (input.pack && pack?.kind !== "pack") throw new Refusal(`This product has no pack photo named ${input.pack}.`);
     // A v2 ad for a packaged product always heroes at least one saved pack-* photo (never a standalone prop/partner item).
-    if ((batch.kind === "v2" || batch.kind === "v4") && firstPack && planProducts.length > 0 && !planProducts.some((entry) => !entry.photo || photoNamed(product, entry.photo)?.kind === "pack")) {
+    if (batch.kind === "v2" && firstPack && planProducts.length > 0 && !planProducts.some((entry) => !entry.photo || photoNamed(product, entry.photo)?.kind === "pack")) {
       throw new Refusal(`Every ${batch.kind} skeleton for a packaged product must include at least one saved pack-* photo of the saved product, never a prop or partner item alone.`);
     }
     // A product with no pack (a cake, a dish) is still built from real photos: each item of the plan names one.
@@ -202,6 +275,94 @@ export class PixelService {
   }
 
   /** A plan product that names another real photo of the product ("food-2", "prop-1") gets that photo's key. An agent never types a key. */
+  /**
+   * A draft or a final of a winning-format ad (v4): a layout built in code from clean cutouts of the real photos, on the brand's flat colours.
+   * No image model is called and nothing is paid. A final is the layout of the picked draft again, at full size.
+   */
+  async layout(input: LayoutInput): Promise<PixelView> {
+    const { batches, brands, images, jobs, renders, board, facts, critic } = this.deps;
+    let batch = await batches.get(input.batchId);
+    if (batch.kind !== "v4") throw new Refusal("Only a winning-format batch (v4) is built as a layout. A v1, v2 or v3 picture is rendered (render_submit).");
+    const idea = (await batches.ideas(batch.id)).find((saved) => saved.id === input.ideaId);
+    if (!idea) throw new Refusal(`This batch has no idea ${input.ideaId}. batch_get gives its ideas.`);
+    const all = (await renders.list(batch.id)).filter((render) => render.ideaId === idea.id && render.layout && render.status === "done");
+
+    if (input.fromId) {
+      if (!["waiting_pick", "finals"].includes(batch.state)) throw new Refusal(`A final is built after the owner's pick. This batch is at "${batch.state}".`);
+      const from = await images.get(batch.id, input.fromId);
+      if (from.kind !== "draft" || from.ideaId !== idea.id) throw new Refusal(`Picture ${from.id} is not a draft of idea ${idea.id}.`);
+      await board.allow(batch, idea.id, from);
+      if (all.filter((render) => render.kind === "final").length >= FINALS_PER_IDEA) throw new Refusal(`Idea ${idea.id} has had ${FINALS_PER_IDEA} finals. Tell the owner before more are made.`);
+      const picked = await jobs.get(batch.id, from.id);
+      if (!picked.layout) throw new Refusal(`Picture ${from.id} is not a layout.`);
+      // The same layout at full size: every place in it is a share of the picture.
+      const view = await this.start("layout_build", batch.id, { ...picked.input, size: LAYOUT_SIZES.final }, { out: { kind: "final", ideaId: idea.id, fromId: from.id }, layout: { variant: picked.layout.variant } });
+      if (batch.state === "waiting_pick") await batches.move(batch, "finals", "layout_build");
+      return { ...view, next: `The final is the layout of the picked draft at full size; the variant, the colours and the items you gave were not used. ${view.next}` };
+    }
+
+    if (!LAYOUT_STATES.includes(batch.state)) {
+      if (batch.state === "judged") throw new Refusal(`layout_build cannot run yet: the batch is at "judged". The step that is missing: the owner's yes to the words of each idea (copy_approve).`);
+      throw new Refusal(`A draft is built before the board is checked. This batch is at "${batch.state}".`);
+    }
+    if ((await critic.ranks(batch.id)).has(idea.id)) throw new Refusal("A draft is built again before the critic ranks the drafts. The owner picks among the drafts as they are.");
+    const template = idea.formatArchetype as V4LayoutFormat | undefined;
+    if (!template || !V4_LAYOUT_FORMATS.includes(template)) throw new Refusal(`Idea ${idea.id} has the format "${template ?? "none"}", which the studio cannot build. The formats it builds: ${V4_LAYOUT_FORMATS.join(", ")}.`);
+    const brand = await brands.brand(batch.brandId);
+    const palette = new Set([...brand.palette.map((entry) => hex(entry.hex)), "FFFFFF"]);
+    const colours = { bg: input.bg, ink: input.ink, accent: input.accent };
+    for (const [name, colour] of Object.entries(colours)) {
+      if (!colour) throw new Refusal(`Give ${name}: a colour of the brand's palette, as RRGGBB.`);
+      if (!palette.has(hex(colour))) throw new Refusal(`${name} ${hex(colour)} is not in the brand's saved palette (${[...palette].join(", ")}). A layout is set in the brand's own colours, or on white.`);
+    }
+    const items = input.items ?? {};
+    const known = await facts.list(batch.productId);
+    const unknown = (input.facts ?? []).filter((factId) => !known.some((fact) => fact.id === factId));
+    if (unknown.length > 0) throw new Refusal(`No saved fact of this product has the id ${unknown.join(", ")}. facts_list gives the facts.`);
+    const faults = layoutFaults(items, known.filter((fact) => input.facts?.includes(fact.id)), idea.stage);
+    if (faults.length > 0) throw new Refusal(`The layout is not built: ${faults.join("; ")}.`);
+
+    const product = await brands.product(batch.productId);
+    const names = input.products ?? (idea.shows ?? []).filter((name) => name.startsWith("pack-")).slice(0, 1);
+    const most = LAYOUT_PRODUCTS[template] ?? 1;
+    if (names.length < 1 || names.length > most) throw new Refusal(`The ${template} layout shows ${most > 1 ? `1 to ${most} real photos` : "one real photo"} of the product. Name ${most > 1 ? "them" : "it"} in products, from the idea's shows.`);
+    const photos = names.map((name) => {
+      const photo = (idea.shows ?? []).includes(name) ? photoNamed(product, name) : undefined;
+      if (!photo) throw new Refusal(`Idea ${idea.id} does not show ${name}. A layout shows only the real photos its idea names in shows: ${(idea.shows ?? []).join(", ") || "none"}.`);
+      return { photoKey: photo.key };
+    });
+
+    const family = input.family ?? brand.fonts[0];
+    const font = fontOf(brand.fontFiles, family, input.weight);
+    if (!font) throw new Refusal(`The studio holds no font file ${family ? `of "${family}" ` : ""}for this brand. Save the brand's own font with font_save (the headline weight and the subline weight).`);
+    const sub = fontOf(brand.fontFiles, input.subFamily ?? font.family, input.subWeight) ?? font;
+    // A variant built again takes the place of the first one, so an idea never has more than its three.
+    const before = all.filter((render) => render.kind === "draft" && render.layout === input.variant).at(-1);
+    const view = await this.start(
+      "layout_build",
+      batch.id,
+      {
+        template,
+        variant: input.variant,
+        size: LAYOUT_SIZES.draft,
+        bg: hex(colours.bg as string),
+        ink: hex(colours.ink as string),
+        accent: hex(colours.accent as string),
+        fontKey: font.key,
+        ...(sub.key !== font.key ? { subFontKey: sub.key } : {}),
+        weight: input.weight,
+        subWeight: input.subWeight,
+        products: photos,
+        items,
+      },
+      { out: { kind: "draft", ideaId: idea.id }, layout: { variant: input.variant, ...(before ? { redoOf: before.id } : {}) } },
+    );
+    // Nothing is paid for a layout, so the batch passes the price step with no estimate to read.
+    if (batch.state === "worded") batch = await batches.move(batch, "priced", "layout_build");
+    if (batch.state === "priced") await batches.move(batch, "drafting", "layout_build");
+    return view;
+  }
+
   private async planPhotos(productId: string, plan: unknown): Promise<unknown> {
     const { products, ...rest } = plan as { products: ({ photo?: string } & Record<string, unknown>)[] };
     if (!products.some((entry) => entry.photo)) return plan;
@@ -710,7 +871,8 @@ export class PixelService {
     const root = given.rootId ? await images.get(input.batchId, given.rootId) : given;
     const counted = countedOf(root, all);
     // Words go after the real-camera finish so grain and lens softness never touch the type. On a final the finish is required; on a draft it is used when run.
-    const on = root.kind === "final" ? finishOf(counted, all) : (finishOf(counted, all) ?? counted);
+    // A layout (v4) is a graphic built in code: it has no camera finish, so its words go straight on it.
+    const on = root.kind === "final" && batch.kind !== "v4" ? finishOf(counted, all) : (finishOf(counted, all) ?? counted);
     if (!on) throw new Refusal(`The words go on a final after its real-camera finish. Run photo_finish on picture ${counted.id} first.`);
     const words = root.ideaId ? await copy.get(input.batchId, root.ideaId) : undefined;
     if (!words) throw new Refusal("The owner has not approved the words of this idea yet. Show him the headline and the subline as text, and save his yes with copy_approve.");
@@ -719,7 +881,11 @@ export class PixelService {
     if (batch.kind === "v3" && !plan) throw new Refusal(`Concept ${root.ideaId} has no direction, so the studio does not know where its words stand. Save it first (direction_save).`);
     // A final carries its words as the draft the owner picked carries them: the place, the size, the colour, the font and the logo are that draft's, not a second choice.
     const picked = root.kind === "final" && root.fromId ? await this.setAs(input.batchId, root.fromId, all) : undefined;
-    const how = picked ?? (await this.asGiven(batch, input, plan && root.ideaId ? { lockup: plan.lockup, ideaId: root.ideaId } : undefined));
+    // The words of a layout stand in the place the layout keeps for them, in its ink: the tool that built it said where.
+    const place = batch.kind === "v4" ? (await this.deps.jobs.find(input.batchId, root.id))?.set : undefined;
+    if (batch.kind === "v4" && !place) throw new Refusal(`Picture ${root.id} is not a layout, so the studio does not know where its words stand. Build the draft with layout_build.`);
+    const asked = place ? { ...input, layout: { ...input.layout, ...place } } : input;
+    const how = picked ?? (await this.asGiven(batch, asked, plan && root.ideaId ? { lockup: plan.lockup, ideaId: root.ideaId } : undefined));
     const view = await this.start(
       "headline",
       input.batchId,
@@ -784,7 +950,8 @@ export class PixelService {
     const layout = concept ? lockupLayout(concept.lockup, concept.ideaId, input.layout) : input.layout;
     return {
       ...layout,
-      minHead: layout.minHead ?? (batch.kind === "v2" || batch.kind === "v4" ? 0.06 : 0.05),
+      // A layout (v4) shares the picture with the parts of its format, so its headline has the floor of a concept ad.
+      minHead: layout.minHead ?? (batch.kind === "v2" ? 0.06 : 0.05),
       // Set by the studio, never by the agent: the tool measures the band under the words on the picture itself.
       ...(batch.kind === "v2" || batch.kind === "v4" ? { clearBelow: 0.04 } : {}),
       fontKey: font.key,
@@ -840,14 +1007,19 @@ export class PixelService {
         // What the job made or measured is saved before the job ends, so a read that stops half way is done again by the next one. Each write gives the same row again.
         if (job.out) {
           const { key, kind, ideaId, fromId, rootId, pack, wordsVersion } = job.out;
+          if (job.layout && (typeof result.set !== "object" || result.set === null || !Array.isArray(result.set.area))) throw new Refusal("The layout tool did not say where the words go. Send it again.");
           await images.add({ id: job.id, batchId, kind, key, ...(ideaId ? { ideaId } : {}), ...(fromId ? { fromId } : {}), ...(rootId ? { rootId } : {}), ...(pack ? { pack } : {}), ...(wordsVersion ? { wordsVersion } : {}) });
+          // A layout stands on the board as a render does: a draft or a final of its idea, done, with nothing to pay.
+          if (job.layout && ideaId && (kind === "draft" || kind === "final")) {
+            await this.deps.renders.built({ id: job.id, batchId, ideaId, kind, layout: job.layout.variant, createdAt: job.createdAt, ...(fromId ? { fromId } : {}), ...(job.layout.redoOf ? { redoOf: job.layout.redoOf } : {}) });
+          }
         } else if (job.imageId && job.tool !== "photo_exposure") {
           // D11 is the product drawn wrong (pack_check, cap_check); D12 is a final that drifted from its picked draft (pick_check).
           const pack = typeof job.input.pack === "number" ? job.input.pack : 1;
           const code = job.tool === "pick_check" ? "D12" : "D11";
           await checks.measure(batchId, job.imageId, job.tool, result.passed === true ? null : { code, note: pack > 1 ? `Pack ${pack}: ${line}` : line }, job.createdAt, pack);
         }
-        const ended = await jobs.end(job, { status: "done", line, ...(job.out ? { madeId: job.id } : { passed: result.passed === true }) });
+        const ended = await jobs.end(job, { status: "done", line, ...(job.out ? { madeId: job.id } : { passed: result.passed === true }), ...(job.layout && result.set ? { set: result.set } : {}) });
         job = ended ?? (await jobs.get(batchId, jobId));
       }
     }

@@ -267,8 +267,15 @@ export const V4_FORMAT_ARCHETYPES = [
   "before-after",
   "product-hero",
   "ugc-native",
+  "stat-frame",
 ] as const;
 export type V4FormatArchetype = (typeof V4_FORMAT_ARCHETYPES)[number];
+
+/** The formats Engine v4 builds in code (layout_build). The others need a real photograph of a person or of a result, which no code can make. */
+export const V4_LAYOUT_FORMATS = ["stat-frame", "offer-anchor", "us-vs-them", "annotated-callout", "social-proof", "product-hero", "editorial-headline"] as const;
+export type V4LayoutFormat = (typeof V4_LAYOUT_FORMATS)[number];
+export const V4_LAYOUT_VARIANTS = ["a", "b", "c"] as const;
+export type V4LayoutVariant = (typeof V4_LAYOUT_VARIANTS)[number];
 
 /** One static ad in Engine v4's isolated winning-format swipe library (stored under pk = V4_SWIPE, S3 prefix v4-swipe/). */
 export interface V4SwipeItem {
@@ -970,6 +977,8 @@ export interface Render {
   pack?: string;
   /** Every pack photo named as a reference, when there was more than one. */
   packPhotos?: string[];
+  /** A layout of Engine v4, built in code from real cutouts: which variant of its format. No model drew it, and it cost nothing. */
+  layout?: V4LayoutVariant;
   /** The price held for it in the ledger, in US dollars. */
   usd: number;
   /** The picture it made. */
@@ -1051,6 +1060,7 @@ export type PixelTool =
   | "tone_match"
   | "food_crop"
   | "headline"
+  | "layout_build"
   | "logo_set"
   | "food_grade"
   | "relight"

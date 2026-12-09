@@ -30,6 +30,7 @@ import detail_merge  # noqa: E402
 import exposure  # noqa: E402
 import food_crop  # noqa: E402
 import food_grade  # noqa: E402
+import graphic_layout  # noqa: E402
 import headline  # noqa: E402
 import label_transfer  # noqa: E402
 import lock_measure  # noqa: E402
@@ -876,7 +877,40 @@ def match_tone(job):
     return {"line": line}, out
 
 
+def build_layout(job):
+    """The plate of an Engine v4 ad, built in code from real cutouts on a flat brand colour. No image model is called."""
+    given = job.input
+    products = given.get("products")
+    if not isinstance(products, list) or not 1 <= len(products) <= 3 or any(not isinstance(product, dict) for product in products):
+        raise Refused("A layout shows one to three real photos of the product.")
+    pieces, fetched = [], {}
+    for product in products:
+        key = product.get("photoKey")
+        if key not in fetched:
+            job.input["_photo"] = key
+            photo = job.fetch("_photo")
+            try:
+                mask, box = job.cut(photo, product.get("cutout"))
+            except Refused as stop:
+                raise Refused(f"This photo cannot give a clean cutout ({str(stop).rstrip('.')}). Use a saved pack photo of the product alone on a plain backdrop, or ask the owner for one.") from None
+            fetched[key] = {"photo": photo, "alpha": mask, "box": [int(v) for v in box.split(",")]}
+        pieces.append(fetched[key])
+    size = given.get("size", [1024, 1280])
+    numbers(size, 2, "size")
+    out = job.out()
+    spec = {
+        "template": given.get("template"), "variant": given.get("variant"), "size": size,
+        "bg": colour(given.get("bg"), "bg"), "ink": colour(given.get("ink"), "ink"), "accent": colour(given.get("accent"), "accent"),
+        "font": job.font("fontKey"), "subFont": job.font("subFontKey") if given.get("subFontKey") is not None else None,
+        "wght": given.get("weight"), "subWght": given.get("subWeight"), "products": pieces, "items": given.get("items") or {},
+    }
+    _, line = run(graphic_layout.build, spec, out)
+    four_by_five(out, "The layout")
+    return {"line": line, "set": graphic_layout.words_place(spec["template"], spec["variant"], spec["ink"])}, out
+
+
 TOOLS = {
+    "layout_build": build_layout,
     "skeleton": skeleton,
     "reprint": reprint,
     "swap": swap,

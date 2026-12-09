@@ -224,6 +224,11 @@ export class CriticService {
       if (idea.stage !== stage) throw new Refusal(`${idea.id} is a ${idea.stage} idea. It cannot be the ${stage} choice.`);
       chosen.push(idea);
     }
+    // Owner, 06-12-2026: every v4 draft of a batch was one layout. Each ad of a v4 batch adapts a different winning format.
+    const formats = chosen.map((idea) => idea.formatArchetype);
+    if (batch.kind === "v4" && new Set(formats).size < formats.length) {
+      throw new Refusal(`Each ad of a winning-format batch has a different format. You chose ${chosen.map((idea) => `${idea.id} (${idea.formatArchetype})`).join(", ")}. Choose again, or refuse a stage whose only good ideas repeat a format.`);
+    }
     if (!(await critic.use(batchId, ticket))) throw new Refusal(BAD_TICKET);
     const saved = await critic.saveStages(batchId, picks);
     const refused = picks.filter((pick) => pick.ideaId === null);

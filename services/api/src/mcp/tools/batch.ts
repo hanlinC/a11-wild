@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BATCH_KINDS, type Batch, FUNNEL_STAGES, V4_FORMAT_ARCHETYPES } from "@a11-wild/shared";
+import { BATCH_KINDS, type Batch, FUNNEL_STAGES, V4_FORMAT_ARCHETYPES, V4_LAYOUT_FORMATS } from "@a11-wild/shared";
 import type { DoneGate } from "../../batch/done.js";
 import type { BatchReads } from "../../batch/reads.js";
 import { hasWords, requireMove, stepAfter } from "../../batch/state.js";
@@ -251,6 +251,9 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
             if (!entry.swipeRefId) faults.push(`${label} is missing swipeRefId: every Engine v4 idea must reference a winning ad from v4_swipe_search.`);
             else if (!foundRefs.get(entry.swipeRefId)) faults.push(`${label} names swipeRefId "${entry.swipeRefId}", which is not in the isolated v4 swipe library.`);
             if (!entry.formatArchetype) faults.push(`${label} is missing formatArchetype: name the winning-format archetype adapted from swipeRefId.`);
+            else if (!(V4_LAYOUT_FORMATS as readonly string[]).includes(entry.formatArchetype)) {
+              faults.push(`${label} has the format ${entry.formatArchetype}, which needs a real photograph of a person or of a result. The studio builds a v4 ad in code and invents no photograph. The formats it builds: ${V4_LAYOUT_FORMATS.join(", ")}.`);
+            }
           }
         }
         if (faults.length > 0) throw new Refusal(`The ideas are not saved. ${faults.join(" ")}`);

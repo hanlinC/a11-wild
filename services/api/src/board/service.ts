@@ -206,6 +206,8 @@ export class BoardService implements FinalRule {
     for (let step = 0; at && step < 6; step += 1) {
       const render = all.find((other) => other.id === at!.id);
       if (!render) return { direct: true, rough };
+      // A layout holds the real pixels of the pack photo: no model drew the pack, so there is nothing for pack_check to measure.
+      if (render.layout) return { direct: false, rough: false };
       if ([...(render.packPhotos ?? []), ...(render.pack ? [render.pack] : [])].some((name) => photoNamed(product, name)?.kind === "pack")) return { direct: true, rough };
       const roughImagesForDraft = batch.kind === "v3" && render.kind === "draft" && !render.roughId
         ? allImages
@@ -305,9 +307,10 @@ export class BoardService implements FinalRule {
       const defect = defectOf(judged);
       if (defect) missing.push(`a final of ${idea.id} with no D item (the newest has ${defect.code})`);
       else if (rejected(judged)) missing.push(`a final of ${idea.id} with fewer than two F items`);
-      else if (!finishOf(final, all)) missing.push(`photo_finish for picture ${final.id}`);
+      // A layout (v4) is a graphic built in code: it gets no camera finish.
+      else if (!finishOf(final, all) && batch.kind !== "v4") missing.push(`photo_finish for picture ${final.id}`);
       else {
-        const finish = finishOf(final, all) as BatchImage;
+        const finish = finishOf(final, all) ?? final;
         const set = hasWords(batch.kind) ? typesetOf(finish, all, approved.find((copy) => copy.ideaId === idea.id)) : logoOf(finish, all);
         if (hasWords(batch.kind)) missing.push(...this.wordNeeds(batch, final, set, found, "finished final"));
         else if (stampOnPick || set) missing.push(...this.logoNeeds(batch, final, set, found, "finished final"));

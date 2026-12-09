@@ -1,3 +1,4 @@
+import { V4_LAYOUT_VARIANTS } from "@a11-wild/shared";
 import { z } from "zod";
 import type { PixelService } from "../../pixels/service.js";
 import { defineTool, type ToolDefinition } from "../registry.js";
@@ -7,6 +8,7 @@ const px = z.number().int().min(0).max(4096);
 const fraction = z.number().min(0).max(1);
 const colour = z.string().regex(/^#?[0-9a-fA-F]{6}$/, "A colour as RRGGBB.");
 const box = z.tuple([px, px, px, px]);
+const line = (most: number) => z.string().trim().min(1).max(most);
 const point = z.tuple([px, px]);
 const photoName = z.string().regex(/^(pack|food|prop|detail)-\d{1,2}$/, 'A saved photo name such as "pack-1".');
 const packNumber = z.number().int().min(1).max(12);
@@ -58,6 +60,61 @@ const plan = z
 
 export function pixelTools({ pixels }: { pixels: PixelService }): ToolDefinition[] {
   return [
+    defineTool({
+      name: "layout_build",
+      description:
+        "Builds one draft, or one final, of a winning-format ad (v4) as a graphic layout, in code: clean cutouts of the product's real saved photos with a drawn contact shadow, on the brand's flat colours, with the parts of the idea's format (a price block, a comparison table, callouts, a review, a big number). Free: no image model is called, so there is no room, no surface and no prop to go wrong. The format is the idea's formatArchetype. Build three drafts of each idea: its variants a, b and c. A variant built again takes the place of the first one. Every item it prints must be in a saved fact named in facts: a number, a price or a buyer's words that no fact holds is refused, as is a dash, and an offer on a top-of-funnel ad. It stops, and says why, when a text does not fit its place, when two parts come closer than the least gap, when a colour pair is hard to read, or when the photo gives no clean cutout. Do not put the headline or the subline in items: type_set sets the approved words in the place the layout keeps for them. For a final, give fromId (the draft the owner picked): the studio builds that same layout at full size and uses nothing else of the call. The reply is a job: pixel_status gives the picture.",
+      input: {
+        batchId: id,
+        ideaId: id,
+        variant: z.enum(V4_LAYOUT_VARIANTS).describe("Which of the three arrangements of the format."),
+        fromId: id.optional().describe("For a final only: the draft the owner picked."),
+        bg: colour.optional().describe("The flat background, from the brand's saved palette (or FFFFFF). Needed for a draft."),
+        ink: colour.optional().describe("The colour of the text, from the brand's saved palette. Needed for a draft."),
+        accent: colour.optional().describe("The colour of panels, stars and the one loud part, from the brand's saved palette. Needed for a draft."),
+        items: z
+          .object({
+            kicker: line(60).optional().describe("editorial-headline, product-hero: one short line beside the words."),
+            stat: line(12).optional().describe("stat-frame: the big number with its unit, such as 5 sec or 92%."),
+            label: line(60).optional().describe("stat-frame: what the number counts."),
+            price: line(14).optional().describe("offer-anchor: the price now, such as S$49."),
+            was: line(14).optional().describe("offer-anchor: the usual price, drawn struck through."),
+            note: line(34).optional().describe("offer-anchor: one line under the price, such as the delivery term."),
+            ours: line(26).optional().describe("us-vs-them: the name of our column."),
+            theirs: line(26).optional().describe("us-vs-them: the name of the other column: a kind of product, never a named brand."),
+            rows: z.array(z.object({ ours: line(34), theirs: line(34) })).min(3).max(4).optional().describe("us-vs-them: three or four rows."),
+            callouts: z.array(z.object({ text: line(44) })).min(3).max(4).optional().describe("annotated-callout: three or four short facts that point at the product."),
+            quote: line(150).optional().describe("social-proof: a buyer's words, exactly as a saved fact quotes them."),
+            by: line(40).optional().describe("social-proof: who said it, as the source names them."),
+            rating: line(5).optional().describe("social-proof: the rating out of 5 as a number, such as 4.8."),
+            count: line(30).optional().describe("social-proof: how many reviews, such as 1,204 reviews."),
+          })
+          .strict()
+          .optional()
+          .describe("What the format prints beside the approved words. Each part is a saved fact."),
+        facts: z.array(id).max(8).optional().describe("The ids of the saved facts that hold what the items say."),
+        products: z.array(photoName).min(1).max(3).optional().describe("The real photos to show, from the idea's shows. Default: its first pack photo. Only offer-anchor shows more than one."),
+        family: z.string().min(1).max(60).optional().describe("The font family, one saved with font_save. Default: the brand kit's first font."),
+        weight: z.number().int().min(100).max(1000).default(800),
+        subFamily: z.string().min(1).max(60).optional(),
+        subWeight: z.number().int().min(300).max(1000).default(500),
+      },
+      writes: true,
+      needsRules: true,
+      handler: ({ fromId, bg, ink, accent, items, facts, products, family, subFamily, ...rest }) =>
+        pixels.layout({
+          ...rest,
+          ...(fromId ? { fromId } : {}),
+          ...(bg ? { bg } : {}),
+          ...(ink ? { ink } : {}),
+          ...(accent ? { accent } : {}),
+          ...(items ? { items: JSON.parse(JSON.stringify(items)) } : {}),
+          ...(facts ? { facts } : {}),
+          ...(products ? { products } : {}),
+          ...(family ? { family } : {}),
+          ...(subFamily ? { subFamily } : {}),
+        }),
+    }),
     defineTool({
       name: "skeleton_make",
       description:
