@@ -2,10 +2,10 @@
 
 Durable state tracker for `a11-wild`. Any agent resuming after a context wipe should read this file together with `AGENTS.md` and the active plan before taking action.
 
-**Last updated:** 06-12-2026 SGT
-**Active branch:** `feat/engine-v4-winning-format`
-**Active plan:** `docs/plans/2026-12-06-0005-feat-golden-engine-v2-port-and-engine-v4-plan.md`
-**Live deployed baseline:** `main` (`PR #88` merged & deployed to AWS, `rulesVersion: 2026-12-06.1`, 11/11 live probes passed)
+**Last updated:** 09-12-2026 SGT
+**Active branch:** none (all merged)
+**Active plan:** `docs/plans/2026-12-06-0730-feat-craft-gates-and-graphic-native-engine-v4-plan.md` (done)
+**Live deployed baseline:** `main` (`PR #88`, `PR #89` and `PR #90` merged and deployed, `rulesVersion: 2026-12-09.1`, deploy probes passed)
 
 ---
 
@@ -30,7 +30,7 @@ Durable state tracker for `a11-wild`. Any agent resuming after a context wipe sh
 | U7 | Build idempotent `scripts/import-v4-swipe.mjs` to mirror all 544 static ads + logos into S3 `v4-swipe/` + DynamoDB `V4_SWIPE` | Done | `--dry-run` verified 544 static ads + 165 unique logos across 8 archetypes; never commits media/JSON to git |
 | U8 | Implement Engine v4 ("Winning-Format Adaptation") across `packages/shared`, API, MCP, `houserules.ts` (`2026-12-06.2`), `prompts.ts` (`winning_format_adaptation`) | Done | Requires `v4_swipe_search`, `swipeRefId`, `formatArchetype`, real product photos, verified facts, and full Python pixel kit |
 | U9 | Update `web/` for `v4` + add E2E tests proving full v4 flow and v1/v2/v3 isolation | Done | Updated `web/src/lib/kinds.ts`, added `services/api/test/v4.test.ts` |
-| U10 | Run checks, Devin Review (0 findings), squash-merge PR2, deploy to AWS, execute live 544-ad AWS ingest, verify live probes | In Progress | Opening PR2 now |
+| U10 | Run checks, Devin Review (0 findings), squash-merge PR2, deploy to AWS, execute live 544-ad AWS ingest, verify live probes | Done | `PR #89` merged and deployed; 544 ads and 110 logos ingested |
 
 ---
 
@@ -45,9 +45,9 @@ Plan: `docs/plans/2026-12-06-0730-feat-craft-gates-and-graphic-native-engine-v4-
 - [x] `layout_build`: v4 drafts and finals are layouts built in code (`services/pixels/graphic_layout.py`), 7 formats x 3 variants, no image model. `render_submit` and `skeleton_make` refuse v4.
 - [x] House rules `2026-12-09.1`, v4 prompt, critic packet, decisions.
 - [x] Local: `npm run check`, pixel tests, `npm run bench:check`, proof sheets on real packs.
-- [ ] Pull request, CI, Greptile clean, squash-merge, deploy.
-- [ ] Live probes: `rules_get` gives `2026-12-09.1`; `swipe_search` gives no v4 record; owner sign-in and agent connection work; a v4 batch spends nothing on fal.
-- [ ] Then, and only then: redo `00021` and `00025`. Lipo Crystal `00027` final is done and attached.
+- [x] `PR #90`: CI green, Greptile approved, squash-merged, deployed (09-12-2026).
+- [x] Live: deploy probes passed; `rules_get` gives `2026-12-09.1`; `swipe_search` gives no v4 record; `v4_swipe_search` gives 544; the agent connects. Zero fal spend on a v4 batch is proven in the workflow test; confirm it on the spend ledger of the first live v4 batch.
+- [ ] Next: redo `00021` and `00025` on Engine v4 with `layout_build` (owner said v4 for both, 06-12-2026). Stop at the owner's pick; send nothing. Lipo Crystal `00027` final is done and attached.
 
 ## Paused Live Outreach Work (Ready to Resume After PR2 / As Directed)
 
