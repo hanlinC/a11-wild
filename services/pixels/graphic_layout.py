@@ -29,7 +29,7 @@ MIN_LC = 45  # APCA lightness contrast every drawn word needs against its ground
 CUT_FILL = 0.9  # a cutout that fills more of its photo than this is a scene, not a product on a plain backdrop
 CUT_SOLID = 0.72  # the least share of its convex hull a cutout fills: a pack is solid; a collage with swooshes is not
 LOGO_WIDTH = 0.24
-LOGO = (0.05, 0.07)  # the logo's top and height, x the picture height: the same place on every layout
+LOGO = (0.045, 0.07)  # the logo's top and height, x the picture height: the same place on every layout
 WORDS_TOP = 0.15
 
 # template -> variant -> the place of the words (x0, y0, x1, y1), how they align, and where the logo's left edge stands (None: centred)

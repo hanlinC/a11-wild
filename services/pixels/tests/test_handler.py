@@ -700,6 +700,11 @@ class Layout(unittest.TestCase):
     def setUp(self):
         self.store = MemoryStore()
         self.store.add("products/p/pack.png", packshot())
+        # a tall logo fills the whole height of its place (the rerun of 09-12-2026: it stood 1 px too near the words, so no draft took them)
+        mark = Image.new("RGBA", (600, 300), (30, 42, 38, 255))
+        for corner in ((0, 0, 40, 40), (560, 0, 600, 40), (0, 260, 40, 300), (560, 260, 600, 300)):
+            mark.paste((0, 0, 0, 0), corner)  # a clear backdrop, so the mark itself is drawn
+        self.store.add("brands/br1/square.png", mark)
         with open(FONT, "rb") as file:
             self.store.files["brands/br1/fonts/dejavu-700.ttf"] = file.read()
 
@@ -726,10 +731,12 @@ class Layout(unittest.TestCase):
                     self.assertTrue(same["ok"] and same["passed"], same)
                     # the words go where the layout says, and pass every measure of type_set there
                     event = {"jobId": "j3", "batchId": "b1", "tool": "headline", "resultKey": "jobs/b1/j3.json", "outKey": "batches/b1/typesets/j3.jpg",
-                             "input": {**draft["set"], "renderKey": draft["imageKey"], "fontKey": "brands/br1/fonts/dejavu-700.ttf", "headline": "Your walk starts in 5 seconds.",
+                             "input": {**draft["set"], "renderKey": draft["imageKey"], "logoKey": "brands/br1/square.png", "fontKey": "brands/br1/fonts/dejavu-700.ttf", "headline": "Your walk starts in 5 seconds.",
                                        "subline": "One sachet a day for your joints.", "case": "upper", "minHead": 0.05, "subRatio": 0.46, "gap": 0.45, "leading": 1.05, "clearBelow": 0.04}}
                     words = handler.work(event, self.store)
                     self.assertTrue(words["ok"], words)
+                    band = np.asarray(self.store.picture(words["imageKey"]).convert("RGB")).astype(int)[int(0.06 * 1280):int(0.10 * 1280)]
+                    self.assertGreater((np.abs(band - (30, 42, 38)).sum(axis=2) < 40).sum(), 3000)  # the logo is drawn in its place
 
     def test_a_soft_fringe_is_cut_to_a_clean_edge_and_a_dark_ground_shows_the_shadow(self):
         """How it could fail (owner, 09-12-2026, the first redo boards): the grey halo of the shop's backdrop comes with the pack and glows
