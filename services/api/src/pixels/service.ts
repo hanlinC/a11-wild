@@ -785,6 +785,8 @@ export class PixelService {
     return {
       ...layout,
       minHead: layout.minHead ?? (batch.kind === "v2" || batch.kind === "v4" ? 0.06 : 0.05),
+      // Set by the studio, never by the agent: the tool measures the band under the words on the picture itself.
+      ...(batch.kind === "v2" || batch.kind === "v4" ? { clearBelow: 0.04 } : {}),
       fontKey: font.key,
       ...(sub && sub.key !== font.key ? { subFontKey: sub.key } : {}),
       // A variable font holds every weight in one file: the tool sets its weight axis. A file of one weight keeps its own.
