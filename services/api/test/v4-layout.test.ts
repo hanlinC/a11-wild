@@ -53,7 +53,7 @@ const burst = (format: (stage: (typeof STAGES)[number]) => string) =>
       headline: stage === "bof" ? "Two boxes for S$49." : "A cleaner morning routine.",
       subline: stage === "bof" ? "Free Singapore delivery." : "One sachet every morning.",
       claims: [{ text: "Two boxes S$49, one sachet daily", factId }],
-      shows: ["pack-1"],
+      shows: ["pack-1", "food-1"],
       swipeRefId: SWIPE,
       formatArchetype: format(stage),
       coverTest: { passed: true, note: "The layout says the offer without the words." },
@@ -103,7 +103,7 @@ beforeEach(async () => {
   });
   const product = await studio.services.brands.saveProduct({
     brandId: brand.id, name: "Daily Greens", url: "https://kayalabs.example/greens",
-    photos: [{ kind: "pack", key: "brands/kaya/pack-1.png", sourceUrl: "https://kayalabs.example/pack.png" }], savedBy: "owner@example.com",
+    photos: [{ kind: "pack", key: "brands/kaya/pack-1.png", sourceUrl: "https://kayalabs.example/pack.png" }, { kind: "food", key: "brands/kaya/food-1.png", sourceUrl: "https://kayalabs.example/food.png" }], savedBy: "owner@example.com",
   });
   const { saved } = await studio.services.facts.save(
     product.id,
@@ -153,7 +153,11 @@ describe("Engine v4: graphic layouts built in code", () => {
     expect(await layout(bof.id, "a", { items: items(bof), facts: [] })).toMatchObject({ ok: false, error: expect.stringMatching(/fact/) });
     expect(await layout(bof.id, "a", { items: items(bof), accent: "00FF00" })).toMatchObject({ ok: false, error: expect.stringMatching(/palette/) });
     expect(await layout(tof.id, "a", { items: { kicker: "Two boxes for S$49." } })).toMatchObject({ ok: false, error: expect.stringMatching(/top-of-funnel/) });
-    expect(await layout(bof.id, "a", { items: items(bof), products: ["food-1"] })).toMatchObject({ ok: false, error: expect.stringMatching(/food-1/) });
+    expect(await layout(bof.id, "a", { items: items(bof), products: ["pack-1", "food-2"] })).toMatchObject({ ok: false, error: expect.stringMatching(/food-2/) });
+    // An idea that shows the pack keeps it: its detail photo alone is not a layout.
+    expect(await layout(bof.id, "a", { items: items(bof), products: ["food-1"] })).toMatchObject({ ok: false, error: expect.stringMatching(/does not leave the pack out/) });
+    // A row or a callout takes no field the tool does not know.
+    expect(await layout(bof.id, "a", { items: { ...items(bof), callouts: [{ text: "One", extra: "x" }, { text: "Two" }, { text: "Three" }] } })).toMatchObject({ ok: false });
     expect(studio.pixels.events.filter((event) => event.tool === "layout_build")).toHaveLength(0);
     expect(await state()).toBe("worded");
 

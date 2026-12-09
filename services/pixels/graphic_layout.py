@@ -500,7 +500,7 @@ def social_proof(p, v, pieces, items):
 def words_place(template, variant, ink):
     """Where type_set puts the words and the logo on this layout. The studio uses it as it is: an agent does not choose the place."""
     area, align, logo_x = WORDS[template][variant]
-    return {"area": list(area), "align": align, "colour": ink.upper(), "logoTop": LOGO[0], "logoWidth": LOGO_WIDTH, **({} if logo_x is None else {"logoX": logo_x})}
+    return {"area": list(area), "align": align, "colour": ink.upper(), "logoTop": LOGO[0], "logoWidth": LOGO_WIDTH, "logoHeight": LOGO[1], **({} if logo_x is None else {"logoX": logo_x})}
 
 
 BUILD = {"product-hero": product_hero, "editorial-headline": editorial_headline, "stat-frame": stat_frame, "offer-anchor": offer_anchor, "us-vs-them": us_vs_them,

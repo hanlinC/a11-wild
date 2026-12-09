@@ -326,6 +326,9 @@ export class PixelService {
     const names = input.products ?? (idea.shows ?? []).filter((name) => name.startsWith("pack-")).slice(0, 1);
     const most = LAYOUT_PRODUCTS[template] ?? 1;
     if (names.length < 1 || names.length > most) throw new Refusal(`The ${template} layout shows ${most > 1 ? `1 to ${most} real photos` : "one real photo"} of the product. Name ${most > 1 ? "them" : "it"} in products, from the idea's shows.`);
+    // An idea that shows the pack keeps it in the ad: a detail photo alone is not the product the buyer looks for.
+    const packs = (idea.shows ?? []).filter((name) => name.startsWith("pack-"));
+    if (packs.length > 0 && !names.some((name) => packs.includes(name))) throw new Refusal(`Idea ${idea.id} shows the pack (${packs.join(", ")}). Name a pack photo in products: a layout does not leave the pack out.`);
     const photos = names.map((name) => {
       const photo = (idea.shows ?? []).includes(name) ? photoNamed(product, name) : undefined;
       if (!photo) throw new Refusal(`Idea ${idea.id} does not show ${name}. A layout shows only the real photos its idea names in shows: ${(idea.shows ?? []).join(", ") || "none"}.`);

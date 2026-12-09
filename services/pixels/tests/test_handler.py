@@ -753,7 +753,19 @@ class Layout(unittest.TestCase):
         self.assertFalse(answer["ok"])
         self.assertIn("does not fit", answer["error"])
 
-    def test_words_with_no_contrast_are_refused(self):
+    def test_a_square_logo_fits_its_place_above_the_words(self):
+        # A square logo at the full logo width would be 14% of the height and stand in the words, which start at 15%.
+        logo = np.zeros((300, 300, 4), np.uint8)
+        logo[20:280, 20:280] = (30, 42, 38, 255)
+        self.store.add("brands/br1/square.png", Image.fromarray(logo, "RGBA"))
+        draft = self.build("us-vs-them", "a")
+        event = {"jobId": "j3", "batchId": "b1", "tool": "headline", "resultKey": "jobs/b1/j3.json", "outKey": "batches/b1/typesets/j3.jpg",
+                 "input": {**draft["set"], "renderKey": draft["imageKey"], "fontKey": "brands/br1/fonts/dejavu-700.ttf", "headline": "One formula, not three.", "case": "upper",
+                           "minHead": 0.03, "clearBelow": 0.04, "logoKey": "brands/br1/square.png"}}
+        answer = handler.work(event, self.store)
+        self.assertTrue(answer["ok"], answer)
+
+
         answer = self.build("stat-frame", "a", ink="EFE8DC")
         self.assertFalse(answer["ok"])
         self.assertIn("hard to read", answer["error"])

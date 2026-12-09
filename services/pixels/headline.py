@@ -475,6 +475,7 @@ def main(argv=None):
     p.add_argument("--clear-below", type=float, default=0, help="measure the picture under each line of the words, and a band of this height (x the picture height) below them, as wide as the words: stop when a product, a prop or any object stands there. The band is measured on the picture, so it holds when --product-top is not given")
     p.add_argument("--logo", help="the kit logo (PNG), drawn above the words: a preview on drafts, the real logo on a final built in code (creative-playbook 7.7)")
     p.add_argument("--logo-width", type=float, default=0.25, help="logo width, x the picture width")
+    p.add_argument("--logo-height", type=float, default=0, help="the most the logo may be high, x the picture height (0: no limit): a square or tall logo is made narrower than --logo-width to fit")
     p.add_argument("--logo-top", type=float, default=0.045, help="logo top, x the picture height")
     p.add_argument("--min-margin", type=float, default=0.04, help="breathing space (owner, 20-11-2026): the text area, the logo and the footnote stay at least this share of the width (sides) or height (top, bottom) from the picture edge")
     p.add_argument("--min-logo-gap", type=float, default=0.03, help="clear space between the logo bottom and the text top, x the picture height")
@@ -595,6 +596,9 @@ def main(argv=None):
         if logo.getbbox():
             logo = logo.crop(logo.getbbox())  # trim a transparent border, as compose_final does
         lw = max(1, int(W * a.logo_width))
+        if a.logo_height:
+            # A square or tall logo at the full width would stand in the words: it is made smaller to fit the height of its place.
+            lw = max(1, min(lw, int(H * a.logo_height * logo.width / logo.height)))
         logo = logo.resize((lw, max(1, round(logo.height * lw / logo.width))), Image.LANCZOS)
         ly = int(H * a.logo_top)
         lx = round(W / 2 - body_centre(logo)) if a.logo_x is None else round(W * a.logo_x)

@@ -521,7 +521,7 @@ def set_type(job):
     for flag, name, low, high in (
         ("--wght", "weight", 100, 1000), ("--sub-wght", "subWeight", 100, 1000), ("--sub-ratio", "subRatio", 0.2, 1), ("--gap", "gap", 0, 2), ("--leading", "leading", 0.8, 2),
         ("--min-head", "minHead", 0, 0.5), ("--product-top", "productTop", 0.01, 1), ("--min-clear", "minClear", 0.03, 0.5), ("--clear-below", "clearBelow", 0.03, 0.5), ("--logo-width", "logoWidth", 0.02, 1),
-        ("--logo-top", "logoTop", 0, 0.9), ("--logo-x", "logoX", 0, 1), ("--footnote-size", "footnoteSize", 0.008, 0.05), ("--footnote-y", "footnoteY", 0.5, 0.99),
+        ("--logo-top", "logoTop", 0, 0.9), ("--logo-height", "logoHeight", 0.02, 0.5), ("--logo-x", "logoX", 0, 1), ("--footnote-size", "footnoteSize", 0.008, 0.05), ("--footnote-y", "footnoteY", 0.5, 0.99),
     ):
         if given.get(name) is not None:
             argv += [flag, fraction(given[name], name, low, high)]
