@@ -3,7 +3,7 @@ import { seenOf } from "../board/service.js";
 import type { CriticStep } from "./store.js";
 
 /** An idea as a blind critic reads it: what the picture is, without its author's own verdict on it. */
-export function blindIdea({ id, title, visual, device, focalPoint, elements, references, stage, headline, subline, claims, footnote, swipeRefId, formatArchetype }: Idea) {
+export function blindIdea({ id, title, visual, device, focalPoint, elements, references, stage, headline, subline, claims, footnote, swipeRefId, formatArchetype, remake }: Idea) {
   return {
     id, title, visual, device, focalPoint, elements, references,
     ...(stage ? { stage } : {}),
@@ -13,6 +13,7 @@ export function blindIdea({ id, title, visual, device, focalPoint, elements, ref
     ...(footnote ? { footnote } : {}),
     ...(swipeRefId ? { swipeRefId } : {}),
     ...(formatArchetype ? { formatArchetype } : {}),
+    ...(remake ? { remake } : {}),
   };
 }
 
@@ -50,7 +51,7 @@ export function ideasPacket(common: Common, ideas: Idea[]) {
 export function burstPacket(common: Common, ideas: Idea[], kind: BatchKind = "v2") {
   const readFirst =
     kind === "v4"
-      ? 'Before you judge: rules_get with role "critic" and kind "v4", then canon_get, taste_log, references_get with kind "v4", and v4_swipe_search / v4_swipe_get (for the cited swipeRefId formats). Judge from this packet and those reads only. Do not call batch_get or board_show: they hold the author\'s own notes. A v4 ad is a graphic layout built in code (a real pack cutout on a flat brand colour, with the parts of its format), not a photograph: judge the format, the hierarchy and the words, and ignore any staging test that needs a scene. Choose three ideas of three different formatArchetype values, or the studio refuses your choice. Choose a format only when the idea\'s own claims can fill it (a price for offer-anchor, a real review for social-proof, one number for stat-frame, true differences for us-vs-them).'
+      ? 'Before you judge: rules_get with role "critic" and kind "v4", then canon_get, taste_log, references_get with kind "v4", and v4_swipe_search / v4_swipe_get (for the cited swipeRefId formats). Judge from this packet and those reads only. Do not call batch_get or board_show: they hold the author\'s own notes. A v4 ad is a graphic layout built in code (a real pack cutout on a flat brand colour, with the parts of its format), not a photograph: judge the format, the hierarchy and the words, and ignore any staging test that needs a scene. An idea with remake and no formatArchetype remakes the structure of its own reference: open that reference with v4_swipe_get and look at its picture. Ask two things. Does the reference\'s structure carry this idea\'s thought as well as it carried its own, so that the picture and the words make one point together? And is the headline one sharp thing a buyer would say out loud, not a fact in a row? An idea that only fills a winning layout with facts is not chosen. Choose three ideas of three different structures (formatArchetype, or the reference of a remake), or the studio refuses your choice. Choose a fixed format only when the idea\'s own claims can fill it (a price for offer-anchor, a real review for social-proof, one number for stat-frame, true differences for us-vs-them).'
       : `${READ_FIRST} Also read references_get with this batch's kind: the owner's own proud ads are the bar.`;
   return {
     step: "ideas" satisfies CriticStep,
@@ -105,6 +106,6 @@ export function draftsPacket(common: Common, ideas: ReturnType<typeof rankable>)
     readFirst: READ_FIRST,
     ...about(common),
     ideas,
-    task: "Open each viewUrl and look at the picture at phone size and full size. For each idea, put its drafts in order, best first, with a reason for each place: which one would the owner pick, and why. Call out explicitly if any draft has choked or squinting-small typography, synthetic AI-looking surfaces, distorted/stepped packaging edges, or repetitive dead-centre staging with no visual point of view. Read every word printed in each picture against facts: a number, a price, a table row, a callout, a buyer's words and the name under them. A printed claim that no fact holds makes the draft unfit for the owner: put it last and name the claim in its reason. Send every idea in one critic_rank call with the ticket. The ticket works once. measured holds only what a pixel tool found wrong in the picture (a pack drawn too tall): an empty list means no measure failed. When no draft of an idea meets the bar of an ad the owner would pay for out of pocket, rank them all the same and say so clearly in the reason of the first place. Your rank is kept from the owner and from the main agent until the owner has picked.",
+    task: "An idea with swipeRefId and remake is a remake of one winning ad: open that reference with v4_swipe_get first and look at each draft beside it. The draft keeps the reference's structure (what is large, where the pack is, what the edge cuts) and nothing of its brand: no word, colour, logo or picture. Say in the reason of the first place whether that draft could stand in the library beside its reference, and what is still between them. Open each viewUrl and look at the picture at phone size and full size. For each idea, put its drafts in order, best first, with a reason for each place: which one would the owner pick, and why. Call out explicitly if any draft has choked or squinting-small typography, synthetic AI-looking surfaces, distorted/stepped packaging edges, or repetitive dead-centre staging with no visual point of view. Read every word printed in each picture against facts: a number, a price, a table row, a callout, a buyer's words and the name under them. A printed claim that no fact holds makes the draft unfit for the owner: put it last and name the claim in its reason. Send every idea in one critic_rank call with the ticket. The ticket works once. measured holds only what a pixel tool found wrong in the picture (a pack drawn too tall): an empty list means no measure failed. When no draft of an idea meets the bar of an ad the owner would pay for out of pocket, rank them all the same and say so clearly in the reason of the first place. Your rank is kept from the owner and from the main agent until the owner has picked.",
   };
 }

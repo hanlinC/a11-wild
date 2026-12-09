@@ -106,6 +106,14 @@ export interface LayoutInput {
   weight: number;
   subFamily?: string;
   subWeight: number;
+  /** A remake: the structure of the idea's own reference, as parts with places. Then the idea needs no fixed format. */
+  composition?: LayoutComposition;
+}
+
+export interface LayoutComposition {
+  parts: ({ kind: string; text?: string; price?: string; was?: string; photo?: number } & Record<string, unknown>)[];
+  words: Record<string, unknown>;
+  logo: Record<string, unknown>;
 }
 
 const LAYOUT_STATES = ["worded", "priced", "drafting"];
@@ -310,8 +318,11 @@ export class PixelService {
       throw new Refusal(`A draft is built before the board is checked. This batch is at "${batch.state}".`);
     }
     if ((await critic.ranks(batch.id)).has(idea.id)) throw new Refusal("A draft is built again before the critic ranks the drafts. The owner picks among the drafts as they are.");
+    const composition = input.composition;
     const template = idea.formatArchetype as V4LayoutFormat | undefined;
-    if (!template || !V4_LAYOUT_FORMATS.includes(template)) throw new Refusal(`Idea ${idea.id} has the format "${template ?? "none"}", which the studio cannot build. The formats it builds: ${V4_LAYOUT_FORMATS.join(", ")}.`);
+    if (composition && template) throw new Refusal(`Idea ${idea.id} has the fixed format ${template}. A composition is for an idea that remakes its reference (no formatArchetype).`);
+    if (!composition && !template && idea.remake) throw new Refusal(`Idea ${idea.id} remakes ${idea.swipeRefId}. Look at that reference (v4_swipe_get) and give its structure as composition.`);
+    if (!composition && (!template || !V4_LAYOUT_FORMATS.includes(template))) throw new Refusal(`Idea ${idea.id} has the format "${template ?? "none"}", which the studio cannot build. The formats it builds: ${V4_LAYOUT_FORMATS.join(", ")}.`);
     const brand = await brands.brand(batch.brandId);
     const palette = new Set([...brand.palette.map((entry) => hex(entry.hex)), "FFFFFF"]);
     const colours = { bg: input.bg, ink: input.ink, accent: input.accent };
@@ -319,7 +330,9 @@ export class PixelService {
       if (!colour) throw new Refusal(`Give ${name}: a colour of the brand's palette, as RRGGBB.`);
       if (!palette.has(hex(colour))) throw new Refusal(`${name} ${hex(colour)} is not in the brand's saved palette (${[...palette].join(", ")}). A layout is set in the brand's own colours, or on white.`);
     }
-    const items = input.items ?? {};
+    // What a remake prints is checked as the items of a fixed layout are: each number and price is in a named fact.
+    const printed = (composition?.parts ?? []).flatMap((part) => [part.text, part.price, part.was]).filter((text): text is string => typeof text === "string" && text.trim().length > 0);
+    const items: LayoutItems = composition ? { callouts: printed.map((text) => ({ text })) } : (input.items ?? {});
     const known = await facts.list(batch.productId);
     const unknown = (input.facts ?? []).filter((factId) => !known.some((fact) => fact.id === factId));
     if (unknown.length > 0) throw new Refusal(`No saved fact of this product has the id ${unknown.join(", ")}. facts_list gives the facts.`);
@@ -328,8 +341,8 @@ export class PixelService {
 
     const product = await brands.product(batch.productId);
     const names = input.products ?? (idea.shows ?? []).filter((name) => name.startsWith("pack-")).slice(0, 1);
-    const most = LAYOUT_PRODUCTS[template] ?? 1;
-    if (names.length < 1 || names.length > most) throw new Refusal(`The ${template} layout shows ${most > 1 ? `1 to ${most} real photos` : "one real photo"} of the product. Name ${most > 1 ? "them" : "it"} in products, from the idea's shows.`);
+    const most = composition ? 3 : (LAYOUT_PRODUCTS[template as V4LayoutFormat] ?? 1);
+    if (names.length < 1 || names.length > most) throw new Refusal(`The ${template ?? "remake"} layout shows ${most > 1 ? `1 to ${most} real photos` : "one real photo"} of the product. Name ${most > 1 ? "them" : "it"} in products, from the idea's shows.`);
     // An idea that shows the pack keeps it in the ad: a detail photo alone is not the product the buyer looks for.
     const packs = (idea.shows ?? []).filter((name) => name.startsWith("pack-"));
     if (packs.length > 0 && !names.some((name) => packs.includes(name))) throw new Refusal(`Idea ${idea.id} shows the pack (${packs.join(", ")}). Name a pack photo in products: a layout does not leave the pack out.`);
@@ -344,6 +357,7 @@ export class PixelService {
     if (!font) throw new Refusal(`The studio holds no font file ${family ? `of "${family}" ` : ""}for this brand. Save the brand's own font with font_save (the headline weight and the subline weight).`);
     const sub = fontOf(brand.fontFiles, input.subFamily ?? font.family, input.subWeight) ?? font;
     // A variant that is still being built holds its place: a second build of it before the first is read would count as one more draft.
+    if (composition?.parts.some((part) => part.kind === "pack" && (part.photo ?? 0) >= photos.length)) throw new Refusal(`A pack part names a photo that products does not hold (${names.join(", ")}): photo counts from 0.`);
     const busy = (await jobs.building(batch.id, idea.id)).find((job) => job.layout?.variant === input.variant);
     if (busy) throw new Refusal(`Variant ${input.variant} of idea ${idea.id} is being built (job ${busy.id}). Read it with pixel_status first; a build after that takes its place.`);
     // A variant built again takes the place of the first one, so an idea never has more than its three.
@@ -352,7 +366,7 @@ export class PixelService {
       "layout_build",
       batch.id,
       {
-        template,
+        ...(composition ? { composition } : { template }),
         variant: input.variant,
         size: LAYOUT_SIZES.draft,
         bg: hex(colours.bg as string),
@@ -363,7 +377,7 @@ export class PixelService {
         weight: input.weight,
         subWeight: input.subWeight,
         products: photos,
-        items,
+        ...(composition ? {} : { items }),
       },
       { out: { kind: "draft", ideaId: idea.id }, layout: { variant: input.variant, ...(before ? { redoOf: before.id } : {}) } },
     );

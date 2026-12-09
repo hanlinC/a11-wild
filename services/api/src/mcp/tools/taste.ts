@@ -7,6 +7,11 @@ import {
   SHOWCASE_REEL_MAX_BYTES,
   SHOWCASE_UPLOAD_MAX_BYTES,
   V4_FORMAT_ARCHETYPES,
+  V4_SWIPE_NEEDS,
+  V4_SWIPE_STRUCTURES,
+  V4_SWIPE_THOUGHTS,
+  type V4SwipeStructure,
+  type V4SwipeThought,
 } from "@a11-wild/shared";
 import type { BatchReads } from "../../batch/reads.js";
 import type { BatchStore } from "../../batch/store.js";
@@ -272,29 +277,38 @@ export function tasteTools({ canon, tasteLog, swipe, v4Swipe, reads, references,
     defineTool({
       name: "v4_swipe_search",
       description:
-        "Searches Engine v4's isolated winning-format swipe library (544 proven DTC static ads mirrored in our AWS backend, never mixed into v1/v2/v3 swipe_search). Free. Call with batchId before ideas_save on a v4 batch to pick winning formats to adapt.",
+        "Searches Engine v4's isolated winning-format swipe library (544 proven DTC static ads mirrored in our AWS backend, never mixed into v1/v2/v3 swipe_search). Free. Each reference carries three tags an agent set by looking at its picture: structure (what it is made of), thought (the kind of thought its words carry) and needs (what a remake needs beside words and colour). To choose the reference of a new ad, do not search for product words: say what kind of thought the new headline is and call with that thought, buildable true, spread true and limit 5. That gives a shortlist of five winners of different structure that carry the same kind of thought and that a layout can remake honestly. Then look at each with v4_swipe_get. Call with batchId before ideas_save on a v4 batch. The reply's legend says what each tag means.",
       input: {
         query: z.string().max(200).optional().describe("Keywords across brand, category, hook, angle, copy, or archetype."),
         category: z.string().max(80).optional().describe("Filter by category substring (e.g. 'Health', 'Beauty', 'Food', 'Supplements')."),
         archetype: z.enum(V4_FORMAT_ARCHETYPES).optional().describe("Filter by winning-format archetype."),
         minDays: z.number().int().min(0).max(5000).optional().describe("Minimum days the ad has run live (longevity filter)."),
         includeUnavailable: z.boolean().default(false).describe("Include records whose source image could not be mirrored."),
+        thought: z.enum(Object.keys(V4_SWIPE_THOUGHTS) as [V4SwipeThought, ...V4SwipeThought[]]).optional().describe("The kind of thought the new ad's words carry: references whose words carry the same kind."),
+        structure: z.enum(Object.keys(V4_SWIPE_STRUCTURES) as [V4SwipeStructure, ...V4SwipeStructure[]]).optional().describe("What the reference is made of."),
+        buildable: z.boolean().default(false).describe("Only references a layout can remake honestly: they need the real pack photo, or no picture."),
+        spread: z.boolean().default(false).describe("The longest-running reference of each structure first, so a short list holds different structures."),
         limit: z.number().int().min(1).max(50).default(20),
         batchId,
       },
       writes: true,
-      handler: async ({ query, category, archetype, minDays, includeUnavailable, limit, batchId }) => {
+      handler: async ({ query, category, archetype, minDays, includeUnavailable, thought, structure, buildable, spread, limit, batchId }) => {
         const result = await v4Swipe.search({
           ...(query !== undefined ? { query } : {}),
           ...(category !== undefined ? { category } : {}),
           ...(archetype !== undefined ? { archetype } : {}),
           ...(minDays !== undefined ? { minDays } : {}),
           includeUnavailable,
+          ...(thought !== undefined ? { thought } : {}),
+          ...(structure !== undefined ? { structure } : {}),
+          buildable,
+          spread,
           limit,
         });
         await reads.mark(batchId, "v4_swipe");
         return {
           total: result.total,
+          legend: { structure: V4_SWIPE_STRUCTURES, thought: V4_SWIPE_THOUGHTS, needs: V4_SWIPE_NEEDS },
           categories: result.categories,
           archetypes: result.archetypes,
           items: result.items.map(({ sourceMediaUrl: _s, sourceLogoUrl: _l, ...item }) => item),

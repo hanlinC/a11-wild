@@ -898,6 +898,16 @@ def build_layout(job):
     size = given.get("size", [1024, 1280])
     numbers(size, 2, "size")
     out = job.out()
+    composition = given.get("composition")
+    if composition is not None:
+        spec = {
+            "size": size, "bg": colour(given.get("bg"), "bg"), "ink": colour(given.get("ink"), "ink"), "accent": colour(given.get("accent"), "accent"),
+            "font": job.font("fontKey"), "subFont": job.font("subFontKey") if given.get("subFontKey") is not None else None,
+            "wght": given.get("weight"), "subWght": given.get("subWeight"), "products": pieces, "composition": composition,
+        }
+        made, _ = run(graphic_layout.compose, spec, out)
+        four_by_five(out, "The layout")
+        return {"line": made[0], "set": made[1]}, out
     spec = {
         "template": given.get("template"), "variant": given.get("variant"), "size": size,
         "bg": colour(given.get("bg"), "bg"), "ink": colour(given.get("ink"), "ink"), "accent": colour(given.get("accent"), "accent"),

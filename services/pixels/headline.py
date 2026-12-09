@@ -604,9 +604,15 @@ def main(argv=None):
         lx = round(W / 2 - body_centre(logo)) if a.logo_x is None else round(W * a.logo_x)
         if a.logo_top < m or lx < m * W or lx + logo.width > (1 - m) * W:
             sys.exit(f"the logo is less than --min-margin {100 * m:.0f}% from the picture edge: use the kit placement (--logo-top) and the text column's left edge (--logo-x)")
-        if ly + logo.height > top:
+        # A remake may keep its reference's place for the logo: under the words. It is then measured against where the words end.
+        logo_under = ly >= top
+        if logo_under and ly + logo.height > (1 - m) * H:
+            sys.exit(f"the logo ends less than --min-margin {100 * m:.0f}% above the bottom edge: move it up or make it smaller")
+        if logo_under:
+            pass
+        elif ly + logo.height > top:
             sys.exit(f"the logo bottom ({100 * (ly + logo.height) / H:.1f}%) is under the text top ({100 * top / H:.1f}%): move the area down or make the logo smaller")
-        if ly + logo.height + a.min_logo_gap * H > top:
+        elif ly + logo.height + a.min_logo_gap * H > top:
             sys.exit(f"the gap between the logo bottom ({100 * (ly + logo.height) / H:.1f}%) and the text top ({100 * top / H:.1f}%) is under --min-logo-gap {100 * a.min_logo_gap:.0f}%: move the area down; keep the logo at the kit size")
     if caps:  # baselines: the first one a cap height under the area top
         y = put(hl, hf, lh, top + cap_height(hf, hl[0]), "ls", accent) - lh
@@ -616,6 +622,8 @@ def main(argv=None):
         y = put(sl, sf, sh, y + int(hf.size * a.gap))
     if a.product_top is not None and ink[0] + a.min_clear * H > a.product_top * H:
         sys.exit(f"the text ends at {100 * ink[0] / H:.1f}% of the height, less than {100 * a.min_clear:.1f}% above the product top ({100 * a.product_top:.1f}%): move the area up or make it shorter")
+    if a.logo and logo_under and ink[0] + a.min_logo_gap * H > ly:
+        sys.exit(f"the words end at {100 * ink[0] / H:.1f}% of the height, less than --min-logo-gap {100 * a.min_logo_gap:.0f}% above the logo under them ({100 * ly / H:.1f}%): make the area shorter or move the logo down")
     if ink[0] > (1 - m) * H:
         sys.exit(f"the text ends at {100 * ink[0] / H:.1f}% of the height, less than --min-margin {100 * m:.0f}% above the bottom edge: move the area up or make it shorter")
     # One tone under the words (owner, 21-11-2026): no sharp backdrop edge runs through a line, or between the lines.

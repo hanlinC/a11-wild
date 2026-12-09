@@ -127,7 +127,7 @@ describe("Engine v4: graphic layouts built in code", () => {
 
     expect((await callTool(studio, "ideas_save", { ...rules, batchId, ideas: burst(() => "us-vs-them") })).ok).toBe(true);
     const same = await choose();
-    expect(same).toMatchObject({ ok: false, error: expect.stringMatching(/different format/) });
+    expect(same).toMatchObject({ ok: false, error: expect.stringMatching(/different structure/) });
     expect(await state()).toBe("ideas");
   });
 
@@ -218,5 +218,62 @@ describe("Engine v4: graphic layouts built in code", () => {
     const done = await callTool(studio, "board_show", { batchId });
     expect(JSON.stringify(done.value.stillMissing ?? [])).toBe("[]");
     expect(await state()).toBe("finished");
+  });
+
+  it("remakes one winning ad for each idea: a reference it can build, three different ones, its structure as a composition", async () => {
+    /* How it could fail, written first (owner, 09-12-2026): a reference that needs a person or a prop is taken, and the picture is faked;
+       the three ads remake one reference; a remake prints a number no fact holds; a remake is built with no structure at all;
+       the final is built from another composition than the picked draft. */
+    const REFS = ["v4-native-01-058a52ccf52f", "v4-gruns-02-0211bd9d57b0", "v4-gruns-03-010662a6b41f"];
+    const PERSON = "v4-hers-01-013f5455d1c5";
+    for (const id of [...REFS, PERSON]) {
+      await studio.services.v4Swipe.put({ id, brand: "Ref", category: "Health & Wellness", rank: 1, launch: "2026-07-07", days: 90, trend: "", hook: "A hook", angle: "", copy: "", archetype: "product-hero", mediaKey: `v4-swipe/ads/${id}.jpg`, mediaStatus: "stored", sourceMediaUrl: "https://example.com/ad.jpg" });
+    }
+    const remakes = (ref: (stage: (typeof STAGES)[number]) => string) =>
+      burst(() => "").map(({ formatArchetype: _f, ...idea }) => ({ ...idea, swipeRefId: ref(idea.stage), remake: "Heavy stacked headline at the top left, the pack large and turned below it, cut by the right edge." }));
+
+    // The shortlist: by kind of thought, only what a layout can build, tags on each reference.
+    const short = await callTool(studio, "v4_swipe_search", { batchId, thought: "swap", buildable: true, spread: true, limit: 5 });
+    expect(short.value.items.map((item: { id: string }) => item.id)).toEqual([REFS[0]]);
+    expect(short.value.items[0]).toMatchObject({ structure: "PK", thought: "swap", needs: "pack" });
+    expect((await callTool(studio, "v4_swipe_search", { batchId, thought: "swap" })).value.total).toBe(2);
+
+    expect(await callTool(studio, "ideas_save", { ...rules, batchId, ideas: remakes(() => PERSON) })).toMatchObject({ ok: false, error: expect.stringMatching(/real photo of a person.*buildable/) });
+    expect(await callTool(studio, "ideas_save", { ...rules, batchId, ideas: remakes(() => REFS[0]!).map(({ remake: _r, ...idea }) => idea) })).toMatchObject({ ok: false, error: expect.stringMatching(/missing remake/) });
+    expect((await callTool(studio, "ideas_save", { ...rules, batchId, ideas: remakes(() => REFS[0]!) })).ok).toBe(true);
+    expect(await choose()).toMatchObject({ ok: false, error: expect.stringMatching(/different structure/) });
+    const saved = await callTool(studio, "ideas_save", { ...rules, batchId, ideas: remakes((stage) => REFS[STAGES.indexOf(stage)]!) });
+    expect(saved.ok ? "" : saved.error).toBe("");
+    expect((await choose()).ok).toBe(true);
+    const ideas = (await callTool(studio, "batch_get", { batchId })).value.ideas as { id: string; stage: (typeof STAGES)[number] }[];
+    await callTool(studio, "copy_approve", { ...rules, batchId, ideas: ideas.map((idea) => ({ ideaId: idea.id, headline: idea.stage === "bof" ? "TWO BOXES FOR S$49." : "A CLEANER MORNING.", subline: "One sachet every morning.", ownerSaid: "yes" })) });
+
+    const bof = ideas.find((idea) => idea.stage === "bof")!;
+    const composition = (turn: number) => ({
+      parts: [{ kind: "pack", cx: 0.7, base: 0.92, height: 0.5, turn, cut: true }, { kind: "price", price: "S$49", was: "S$58", at: [0.08, 0.5, 0.4, 0.62] }],
+      words: { at: [0.08, 0.08, 0.6, 0.4] },
+      logo: { x: 0.08, top: 0.86 },
+    });
+    expect(await layout(bof.id, "a")).toMatchObject({ ok: false, error: expect.stringMatching(/composition/) });
+    const wrong = composition(8);
+    (wrong.parts[1] as { price: string }).price = "S$39";
+    expect(await layout(bof.id, "a", { composition: wrong })).toMatchObject({ ok: false, error: expect.stringMatching(/39/) });
+    expect(await layout(bof.id, "a", { composition: { ...composition(8), parts: [{ kind: "pack", cx: 0.5, base: 0.9, height: 0.5, colour: "FF0000" }] } })).toMatchObject({ ok: false });
+    expect(await layout(bof.id, "a", { composition: { ...composition(8), parts: [{ kind: "pack", photo: 1, cx: 0.5, base: 0.9, height: 0.5 }] } })).toMatchObject({ ok: false, error: expect.stringMatching(/photo/) });
+    expect(studio.pixels.events.filter((event) => event.tool === "layout_build")).toHaveLength(0);
+
+    const drafts: string[] = [];
+    for (const [index, variant] of ["a", "b", "c"].entries()) drafts.push(await made(await layout(bof.id, variant, { composition: composition(8 + index) })));
+    const first = studio.pixels.events.find((event) => event.tool === "layout_build")!;
+    expect(first.input).toMatchObject({ composition: { parts: [{ kind: "pack", turn: 8, cut: true, photo: 0 }, { kind: "price", price: "S$49" }] }, size: [1024, 1280], products: [{ photoKey: "brands/kaya/pack-1.png" }] });
+    expect(first.input).not.toHaveProperty("template");
+    // The critic gets the reference and the line on what is kept, to judge each draft beside the winner.
+    for (const idea of ideas.filter((entry) => entry.id !== bof.id)) for (const variant of ["a", "b", "c"]) drafts.push(await made(await layout(idea.id, variant, { composition: { ...composition(4), parts: [composition(4).parts[0]] } })));
+    for (const imageId of drafts) await look(imageId);
+    for (const imageId of drafts) await worded(imageId);
+    const packet = await callTool(studio, "critic_open", { batchId, step: "drafts", freshHelper: true });
+    expect(packet.value.ideas[0].idea).toMatchObject({ swipeRefId: expect.stringMatching(/^v4-/), remake: expect.stringMatching(/cut by the right edge/) });
+    expect(packet.value.task).toMatch(/beside/);
+    expect(studio.fal.calls).toHaveLength(0);
   });
 });

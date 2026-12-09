@@ -10,6 +10,10 @@ const colour = z.string().regex(/^#?[0-9a-fA-F]{6}$/, "A colour as RRGGBB.");
 const box = z.tuple([px, px, px, px]);
 const line = (most: number) => z.string().trim().min(1).max(most);
 const point = z.tuple([px, px]);
+const share = (low: number, high: number) => z.tuple([z.number().min(low).max(high), z.number().min(low).max(high), z.number().min(low).max(high), z.number().min(low).max(high)]);
+const place = share(0, 1).describe("x0, y0, x1, y1 as shares of the picture.");
+const bleed = share(-0.5, 1.5).describe("x0, y0, x1, y1 as shares of the picture; under 0 or over 1 runs off the edge.");
+const role = z.enum(["bg", "ink", "accent", "white", "on"]);
 const photoName = z.string().regex(/^(pack|food|prop|detail)-\d{1,2}$/, 'A saved photo name such as "pack-1".');
 const packNumber = z.number().int().min(1).max(12);
 const packNumberDescription = "Number the packs of a picture from the left, 1 to 12; each pack keeps its own result.";
@@ -63,7 +67,7 @@ export function pixelTools({ pixels }: { pixels: PixelService }): ToolDefinition
     defineTool({
       name: "layout_build",
       description:
-        "Builds one draft, or one final, of a winning-format ad (v4) as a graphic layout, in code: clean cutouts of the product's real saved photos with a drawn contact shadow, on the brand's flat colours, with the parts of the idea's format (a price block, a comparison table, callouts, a review, a big number). Free: no image model is called, so there is no room, no surface and no prop to go wrong. The format is the idea's formatArchetype. Build three drafts of each idea: its variants a, b and c. A variant built again takes the place of the first one. Every item it prints must be in a saved fact named in facts: a number, a price or a buyer's words that no fact holds is refused, as is a dash, and an offer on a top-of-funnel ad. It stops, and says why, when a text does not fit its place, when two parts come closer than the least gap, when a colour pair is hard to read, or when the photo gives no clean cutout. Do not put the headline or the subline in items: type_set sets the approved words in the place the layout keeps for them. For a final, give fromId (the draft the owner picked): the studio builds that same layout at full size and uses nothing else of the call. The reply is a job: pixel_status gives the picture.",
+        "Builds one draft, or one final, of a winning-format ad (v4) as a graphic layout, in code: clean cutouts of the product's real saved photos with a drawn shadow, on the brand's flat colours. Free: no image model is called, so there is no room, no surface and no prop to go wrong. An idea that remakes its reference (remake, no formatArchetype) is built from composition: look at the reference with v4_swipe_get and write its own structure as parts with places, each a share of the picture (x and y from 0 at the top left to 1). Keep what makes the reference work: what is largest, where the pack is and how it is turned, what the picture edge cuts, where the words stand. Carry over nothing of its brand. Colours are named by role (bg, ink, accent, white, or on for the colour that reads best there), so only the brand's palette is used. Draft a is the closest remake; b and c each change one thing (the ground colour, the turn of the pack, the side of the words) and say so to the owner. An idea with a formatArchetype is built from items, as before. Every text it prints must be in a saved fact named in facts: a number or a price that no fact holds is refused, as is a dash, and an offer on a top-of-funnel ad. It stops, and says why, when a text does not fit its place, when the place of the words comes close to a pack, when two packs touch without being one stack, when a pack cut by the edge loses too much of itself, when a colour pair is hard to read, or when the photo gives no clean cutout. Do not put the headline or the subline in a part: type_set sets the approved words in words.at and the logo in logo. Use one headline and one short line; a layout with many texts is not a remake of a winner. For a final, give fromId (the draft the owner picked): the studio builds that same layout at full size and uses nothing else of the call. The reply is a job: pixel_status gives the picture.",
       input: {
         batchId: id,
         ideaId: id,
@@ -98,10 +102,33 @@ export function pixelTools({ pixels }: { pixels: PixelService }): ToolDefinition
         weight: z.number().int().min(100).max(1000).default(800),
         subFamily: z.string().min(1).max(60).optional(),
         subWeight: z.number().int().min(300).max(1000).default(500),
+        composition: z
+          .object({
+            parts: z
+              .array(
+                z.discriminatedUnion("kind", [
+                  z.object({ kind: z.literal("pack"), photo: z.number().int().min(0).max(2).default(0).describe("Which photo of products, from 0."), cx: z.number().min(-0.3).max(1.3).describe("The centre of the pack, across."), base: z.number().min(0.1).max(1.4).describe("The lowest point of the pack, down."), height: z.number().min(0.08).max(1.2).describe("The height of the pack before it is turned."), turn: z.number().min(-45).max(45).default(0).describe("Degrees, anticlockwise."), cut: z.boolean().default(false).describe("True when the reference lets the picture edge cut its pack."), group: z.string().min(1).max(12).optional().describe("Packs of one group may overlap as one stack."), shadow: z.enum(["floor", "lay", "none"]).optional() }).strict(),
+                  z.object({ kind: z.literal("text"), text: line(90), at: place, size: z.number().min(0.018).max(0.4).describe("The height of the type, as a share of the picture height."), lines: z.number().int().min(1).max(4).default(2), align: z.enum(["left", "center", "right"]).default("left"), valign: z.enum(["top", "center", "bottom"]).default("top"), heavy: z.boolean().default(false), caps: z.boolean().default(false), colour: role.optional() }).strict(),
+                  z.object({ kind: z.literal("price"), price: line(14), was: line(14).optional().describe("The usual price, drawn struck through."), at: place, align: z.enum(["left", "center"]).default("left"), colour: role.optional() }).strict(),
+                  z.object({ kind: z.literal("stars"), rating: z.number().min(0).max(5), at: place, align: z.enum(["left", "center"]).default("left"), colour: role.optional() }).strict(),
+                  z.object({ kind: z.literal("panel"), at: bleed, radius: z.number().min(0).max(0.08).default(0.02), colour: role.default("accent") }).strict(),
+                  z.object({ kind: z.literal("circle"), at: bleed, colour: role.default("accent") }).strict(),
+                  z.object({ kind: z.literal("repeat"), text: line(28).describe("One phrase set again and again down its place, each line fainter: type as the ground."), at: place, rows: z.number().int().min(3).max(8).default(5), align: z.enum(["left", "center"]).default("center"), colour: role.default("ink") }).strict(),
+                ]),
+              )
+              .min(1)
+              .max(16)
+              .describe("Drawn in this order: a panel before what stands on it, a repeat before the pack in front of it."),
+            words: z.object({ at: place, align: z.enum(["left", "center"]).default("left"), colour: role.optional() }).strict().describe("The place type_set fills with the approved headline and subline. Keep it well clear of every pack."),
+            logo: z.object({ x: z.number().min(0).max(0.88), top: z.number().min(0).max(0.95), width: z.number().min(0.12).max(0.5).default(0.26), height: z.number().min(0.03).max(0.14).default(0.07) }).strict().describe("The place of the brand's logo."),
+          })
+          .strict()
+          .optional()
+          .describe("A remake: the structure of the idea's own reference."),
       },
       writes: true,
       needsRules: true,
-      handler: ({ fromId, bg, ink, accent, items, facts, products, family, subFamily, ...rest }) =>
+      handler: ({ fromId, bg, ink, accent, items, facts, products, family, subFamily, composition, ...rest }) =>
         pixels.layout({
           ...rest,
           ...(fromId ? { fromId } : {}),
@@ -113,6 +140,7 @@ export function pixelTools({ pixels }: { pixels: PixelService }): ToolDefinition
           ...(products ? { products } : {}),
           ...(family ? { family } : {}),
           ...(subFamily ? { subFamily } : {}),
+          ...(composition ? { composition: JSON.parse(JSON.stringify(composition)) } : {}),
         }),
     }),
     defineTool({

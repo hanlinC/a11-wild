@@ -738,6 +738,52 @@ class Layout(unittest.TestCase):
                     band = np.asarray(self.store.picture(words["imageKey"]).convert("RGB")).astype(int)[int(0.06 * 1280):int(0.10 * 1280)]
                     self.assertGreater((np.abs(band - (30, 42, 38)).sum(axis=2) < 40).sum(), 3000)  # the logo is drawn in its place
 
+    def remake(self, parts, words=(0.075, 0.08, 0.6, 0.36), **more):
+        composition = {"parts": parts, "words": {"at": list(words), "align": "left"}, "logo": {"x": 0.075, "top": 0.88, "width": 0.2, "height": 0.05}}
+        given = {"variant": "a", "bg": "F4EEE3", "ink": "1E2A26", "accent": "C2532B", "fontKey": "brands/br1/fonts/dejavu-700.ttf",
+                 "products": [{"photoKey": "products/p/pack.png"}], "composition": composition, **more}
+        event = {"jobId": "j1", "batchId": "b1", "tool": "layout_build", "input": given, "resultKey": "jobs/b1/j1.json", "outKey": f"batches/b1/drafts/remake-{given.get('size', [1024])[0]}.jpg"}
+        return handler.work(event, self.store)
+
+    def test_a_remake_keeps_the_words_clear_of_the_pack_and_is_the_same_at_both_sizes(self):
+        """How it could fail, written before the tool (owner, 09-12-2026, the scratch remakes): the headline stands close to a turned
+        pack; two packs touch, or one lies far off with dead space (the agent's to see); a pack cut by the edge is hardly a pack;
+        words set as ground run under the headline; a colour not of the brand; the draft and the final differ."""
+        pack = {"kind": "pack", "cx": 0.72, "base": 0.9, "height": 0.42, "turn": -8}
+        cut = {**pack, "cx": 0.95, "cut": True}
+        parts = [{"kind": "repeat", "text": "One a day", "at": [0.075, 0.42, 0.5, 0.8], "rows": 4, "align": "left"}, cut,
+                 {"kind": "text", "text": "One sachet a day.", "at": [0.075, 0.82, 0.6, 0.86], "size": 0.026, "lines": 1}]
+        draft = self.remake(parts)
+        self.assertTrue(draft["ok"], draft)
+        final = self.remake(parts, size=[1536, 1920])
+        self.assertTrue(final["ok"], final)
+        self.assertEqual(draft["set"], final["set"])
+        self.assertEqual(draft["set"]["area"], [0.075, 0.08, 0.6, 0.36])
+        event = {"jobId": "j2", "batchId": "b1", "tool": "pick_check", "input": {"draftKey": draft["imageKey"], "renderKey": final["imageKey"]}, "resultKey": "jobs/b1/j2.json"}
+        same = handler.work(event, self.store)
+        self.assertTrue(same["ok"] and same["passed"], same)
+        event = {"jobId": "j3", "batchId": "b1", "tool": "headline", "resultKey": "jobs/b1/j3.json", "outKey": "batches/b1/typesets/j3.jpg",
+                 "input": {**draft["set"], "renderKey": draft["imageKey"], "logoKey": "brands/br1/square.png", "fontKey": "brands/br1/fonts/dejavu-700.ttf", "headline": "Joint care without the pill box.",
+                           "subline": "One sachet a day.", "minHead": 0.05, "subRatio": 0.46, "gap": 0.45, "leading": 1.05, "clearBelow": 0.04}}
+        words = handler.work(event, self.store)
+        self.assertTrue(words["ok"], words)
+
+        for name, bad, said in (
+            ("the words near the pack", self.remake([pack], words=(0.075, 0.4, 0.72, 0.7)), "clear space the headline keeps"),
+            ("a pack over the margin, not said to be cut", self.remake([{**cut, "cut": False}]), "crosses the margin"),
+            ("a pack nearly out of the picture", self.remake([{**cut, "cx": 1.12}]), "must still be the product"),
+            ("two packs that touch", self.remake([{**pack, "cx": 0.6}, {**pack, "cx": 0.78}]), "touch or nearly touch"),
+            ("ground words under the headline", self.remake([{"kind": "repeat", "text": "One a day", "at": [0.075, 0.2, 0.5, 0.6], "rows": 4}, {**pack, "cx": 0.8}]), "words set as ground"),
+            ("a colour that is no role", self.remake([pack, {"kind": "panel", "at": [0.1, 0.5, 0.4, 0.7], "colour": "FF0000"}]), "named by role"),
+            ("no pack", self.remake([{"kind": "panel", "at": [0.1, 0.5, 0.4, 0.7]}]), "shows the real pack"),
+        ):
+            with self.subTest(name):
+                self.assertFalse(bad["ok"], name)
+                self.assertIn(said, bad["error"])
+        # packs of one group are one stack
+        stack = self.remake([{**pack, "cx": 0.6, "group": "s"}, {**pack, "cx": 0.78, "group": "s"}])
+        self.assertTrue(stack["ok"], stack)
+
     def test_a_callout_layout_has_a_full_size_pack_and_draws_no_pointer_or_rule(self):
         """How it could fail (owner, 09-12-2026, the second redo boards): the pack is small in a narrow place, with half the picture
         empty; lines, dots and rules of the accent are drawn, which the owner reads as decoration."""

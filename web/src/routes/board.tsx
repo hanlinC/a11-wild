@@ -119,7 +119,7 @@ function BoardStep({ board: { batch, picking, ideas } }: { board: BoardData }) {
 /** `canPick` is false where the board takes no pick (an outreach batch is picked on the brand's page); `asked` is false in a test batch, where the tester picks. */
 function IdeaSection({ batchId, entry, number, canPick, asked, onSaved }: { batchId: string; entry: Entry; number: number; canPick: boolean; asked: boolean; onSaved: () => Promise<void> }) {
   const picks = useMe().role === "owner" && canPick;
-  const { idea, copy, drafts, pick, rank, finals } = entry;
+  const { idea, reference, copy, drafts, pick, rank, finals } = entry;
   const [chosen, setChosen] = useState<string | null | undefined>();
   const [said, setSaid] = useState("");
   const { run, busy: saving, error } = useAction(
@@ -162,7 +162,18 @@ function IdeaSection({ batchId, entry, number, canPick, asked, onSaved }: { batc
         {drafts.length === 0 ? (
           <p className="mt-4 text-caption text-muted-foreground">No draft yet.</p>
         ) : (
-          <ul className="mt-4 grid gap-4 sm:grid-cols-3">
+          <ul className={`mt-4 grid gap-4 ${reference ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+            {reference ? (
+              <li>
+                <figure>
+                  <Zoom url={reference.viewUrl} alt={`The winning ad of ${reference.brand} that this idea remakes`} className="aspect-[4/5] w-full rounded-lg bg-(--tint) object-cover" note={`The winning ad this idea remakes (${reference.brand})`} />
+                  <figcaption className="mt-2 text-caption">
+                    <span className="font-medium">The winning ad</span>
+                    <span className="ml-1 text-muted-foreground">{reference.brand}. Its structure is kept, nothing else.</span>
+                  </figcaption>
+                </figure>
+              </li>
+            ) : null}
             {drafts.map((draft) => (
               <li key={draft.image.id}>
                 <Draft draft={draft} label={`Draft ${draft.number}`} alt={`${idea.title}, draft ${draft.number}`} picked={pick?.imageId === draft.image.id} />
