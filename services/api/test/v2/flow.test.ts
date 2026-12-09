@@ -413,6 +413,23 @@ describe("a v2 batch: the words", () => {
     expect(reply).toMatchObject({ ok: false, error: expect.stringMatching(/are not saved/) });
     expect(await state()).toBe("judged");
   });
+
+  it("refuses words with an em dash or an en dash, even as the owner's own words, and keeps a hyphen", async () => {
+    await v2Batch();
+    await readTaste(studio, batchId);
+    await callTool(studio, "references_get", { batchId });
+    await callTool(studio, "ideas_save", { ...rules, batchId, ideas: burst() });
+    await choose();
+    const ideas = await selected();
+    // The owner's finding of 06-12-2026: a subline went to the board with an em dash in it.
+    const em = await approve(ideas, { subline: "Made fresh \u2014 never frozen." });
+    expect(em).toMatchObject({ ok: false, error: expect.stringMatching(/dash/) });
+    const en = await approve(ideas, { headline: "Morning \u2013 sorted." });
+    expect(en).toMatchObject({ ok: false, error: expect.stringMatching(/dash/) });
+    expect(await state()).toBe("judged");
+    const hyphen = await approve(ideas, { subline: "A plant-based start." });
+    expect(hyphen.ok).toBe(true);
+  });
 });
 
 describe("a v2 batch: the type", () => {

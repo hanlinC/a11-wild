@@ -72,6 +72,8 @@ export function wordFaults(words: Words, facts: Pick<Fact, "claim" | "quote">[])
     length.push(`the headline and the subline have ${headline + subline} words together, and the most is ${WORDS_MAX}`);
   }
   const all = [words.headline, words.subline, words.footnote ?? ""].join(" ");
+  // Found by the owner, 06-12-2026: "Usually S$230 \u2014 free Singapore shipping." reached his board.
+  if (/[\u2012-\u2015\u2212]/.test(all)) truth.push("the words hold a dash (an em dash or an en dash): write two sentences, or a comma");
   if (words.stage === "tof" && OFFER.test(all)) truth.push("a top-of-funnel ad names no price, saving or delivery offer");
   const unproven = unprovenNumbers(all, facts);
   if (unproven.length > 0) truth.push(`no fact named in claims holds the number ${unproven.join(", ")}`);
