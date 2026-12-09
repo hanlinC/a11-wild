@@ -28,14 +28,14 @@ GAP = 0.02  # the least space between two parts, x the picture height
 MIN_LC = 45  # APCA lightness contrast every drawn word needs against its ground
 CUT_FILL = 0.9  # a cutout that fills more of its photo than this is a scene, not a product on a plain backdrop
 CUT_SOLID = 0.72  # the least share of its convex hull a cutout fills: a pack is solid; a collage with swooshes is not
-LOGO_WIDTH = 0.18
-LOGO = (0.05, 0.05)  # the logo's top and height, x the picture height: the same place on every layout
+LOGO_WIDTH = 0.24
+LOGO = (0.05, 0.07)  # the logo's top and height, x the picture height: the same place on every layout
 WORDS_TOP = 0.15
 
 # template -> variant -> the place of the words (x0, y0, x1, y1), how they align, and where the logo's left edge stands (None: centred)
 WORDS = {
-    "product-hero": {"a": ((0.08, 0.15, 0.92, 0.36), "center", None), "b": ((0.07, 0.30, 0.50, 0.66), "left", 0.07), "c": ((0.08, 0.72, 0.92, 0.93), "center", None)},
-    "editorial-headline": {"a": ((0.07, 0.15, 0.93, 0.52), "left", 0.07), "b": ((0.08, 0.15, 0.92, 0.48), "center", None), "c": ((0.07, 0.15, 0.56, 0.62), "left", 0.07)},
+    "product-hero": {"a": ((0.08, 0.15, 0.92, 0.36), "center", None), "b": ((0.07, 0.15, 0.93, 0.40), "left", 0.07), "c": ((0.08, 0.72, 0.92, 0.93), "center", None)},
+    "editorial-headline": {"a": ((0.07, 0.15, 0.93, 0.52), "left", 0.07), "b": ((0.08, 0.15, 0.92, 0.48), "center", None), "c": ((0.07, 0.15, 0.93, 0.50), "left", 0.07)},
     "stat-frame": {"a": ((0.08, 0.15, 0.92, 0.32), "center", None), "b": ((0.08, 0.50, 0.92, 0.66), "center", None), "c": ((0.07, 0.15, 0.93, 0.32), "left", 0.07)},
     "offer-anchor": {"a": ((0.08, 0.15, 0.92, 0.32), "center", None), "b": ((0.07, 0.15, 0.52, 0.46), "left", 0.07), "c": ((0.08, 0.15, 0.92, 0.32), "center", None)},
     "us-vs-them": {"a": ((0.08, 0.15, 0.92, 0.30), "center", None), "b": ((0.07, 0.15, 0.93, 0.30), "left", 0.07), "c": ((0.08, 0.15, 0.92, 0.30), "center", None)},
@@ -75,7 +75,16 @@ def cut_piece(photo, alpha, box):
     if solid < CUT_SOLID:
         sys.exit(f"this photo cannot give a clean cutout: the shape cut from it fills {100 * solid:.0f}% of its outline, under {100 * CUT_SOLID:.0f}%, so decoration or a second object is joined to the product "
                  "(a collage, a swoosh, a splash). Use a saved pack photo of the product alone on a plain backdrop, or ask the owner for one")
-    return product_lock.product_piece(pack, [int(v) for v in box], alpha)
+    piece = product_lock.product_piece(pack, [int(v) for v in box], alpha)
+    piece.putalpha(clean_edge(piece.getchannel("A")))
+    return piece
+
+
+def clean_edge(alpha):
+    """A cutout's own soft fringe (a baked shadow, a grey halo from the shop's backdrop) made into one clean edge: the half-clear
+    band is cut at its middle, drawn in one pixel, and smoothed by one pixel, so the pack stands sharp on any colour."""
+    hard = alpha.point(lambda v: 255 if v >= 160 else 0).filter(ImageFilter.MinFilter(3))
+    return hard.filter(ImageFilter.GaussianBlur(0.8))
 
 
 class Plate:
@@ -175,7 +184,10 @@ class Plate:
         width = sum(p.width for p in sized) + gap * (len(sized) - 1)
         x = (x0 + x1 - width) / 2
         ground = self.ground((x0, y1 - 4, x1, y1))
-        dark = mix(ground, (0, 0, 0), 0.55)
+        # A shadow is darker than its ground. On a dark colour there is little room below it, so the ground under the pack is lit
+        # first (a soft pool, as a studio floor under a key light), and the shadow is drawn to black on it.
+        deep = sum(ground) / 765 < 0.35
+        dark = (0, 0, 0) if deep else mix(ground, (0, 0, 0), 0.55)
         shadow = Image.new("L", (self.W, self.H), 0)
         sd = ImageDraw.Draw(shadow)
         spots = []
@@ -183,10 +195,16 @@ class Plate:
             left, top = round(x), round(y1 - piece.height)
             spots.append((piece, left, top))
             # the contact shadow: a narrow dark line under the base, and a wide soft one round it
-            sd.ellipse((left + piece.width * 0.04, y1 - piece.width * 0.035, left + piece.width * 0.96, y1 + piece.width * 0.035), fill=150)
+            sd.ellipse((left + piece.width * 0.04, y1 - piece.width * 0.035, left + piece.width * 0.96, y1 + piece.width * 0.035), fill=220 if deep else 150)
             x += piece.width + gap
+        if deep:
+            pool = Image.new("L", (self.W, self.H), 0)
+            pd = ImageDraw.Draw(pool)
+            for piece, left, _ in spots:
+                pd.ellipse((left - piece.width * 0.12, y1 - piece.width * 0.14, left + piece.width * 1.12, y1 + piece.width * 0.14), fill=70)
+            self.im.paste(Image.new("RGB", self.im.size, mix(ground, (255, 255, 255), 0.5)), (0, 0), pool.filter(ImageFilter.GaussianBlur(0.03 * self.H)))
         soft = shadow.filter(ImageFilter.GaussianBlur(0.012 * self.H))
-        tight = shadow.filter(ImageFilter.GaussianBlur(0.003 * self.H)).point(lambda v: v * 0.6)
+        tight = shadow.filter(ImageFilter.GaussianBlur(0.003 * self.H)).point(lambda v: v * (0.95 if deep else 0.6))
         self.im.paste(Image.new("RGB", self.im.size, dark), (0, 0), Image.fromarray(np.maximum(np.asarray(soft), np.asarray(tight))))
         for piece, left, top in spots:
             self.im.paste(piece, (left, top), piece)
@@ -274,16 +292,17 @@ def rows_of(items, name, least, most, keys, what):
 
 
 def product_hero(p, v, pieces, items):
-    place = {"a": (0.2, 0.42, 0.8, 0.93), "b": (0.55, 0.2, 0.94, 0.9), "c": (0.2, 0.15, 0.8, 0.66)}[v]
+    place = {"a": (0.2, 0.42, 0.8, 0.93), "b": (0.36, 0.46, 0.94, 0.93), "c": (0.2, 0.15, 0.8, 0.66)}[v]
     p.products("product", place, pieces)
 
 
 def editorial_headline(p, v, pieces, items):
     if v == "c":
-        p.panel("colour field", (0.62, 0, 1, 1), p.accent, radius=0, bleed=True)
-        p.products("product", (0.67, 0.3, 0.95, 0.78), pieces, parent="colour field")
+        # the words keep the whole width; the pack stands on a floor of the accent colour, half above it
+        p.panel("colour field", (0, 0.78, 1, 1), p.accent, radius=0, bleed=True)
+        p.products("product", (0.52, 0.55, 0.93, 0.93), pieces, parent="colour field")
         if items.get("kicker"):
-            p.text("kicker", (0.07, 0.8, 0.56, 0.93), need(items, "kicker", 60, ""), p.ink, 0.026, lines=2, valign="bottom")
+            p.text("kicker", (0.07, 0.83, 0.48, 0.95), need(items, "kicker", 60, ""), p.on, 0.028, lines=2, valign="middle", parent="colour field")
         return
     p.products("product", {"a": (0.58, 0.6, 0.93, 0.93), "b": (0.3, 0.56, 0.7, 0.93)}[v], pieces)
     if v == "a":
