@@ -778,6 +778,14 @@ class Layout(unittest.TestCase):
                 runs = int(np.count_nonzero(np.diff(np.r_[0, line.astype(int)]) == 1))
                 self.assertGreaterEqual(runs, 3)
 
+    def test_two_square_packs_of_a_bundle_stand_clear_of_the_words(self):
+        # Two square packs fill the width of their place: they stood 1.6% from the words, under the least space.
+        square = np.full((400, 400, 3), 255, np.uint8)
+        square[50:350, 50:350] = (20, 40, 160)
+        self.store.add("products/p/square.png", Image.fromarray(square))
+        answer = self.build("offer-anchor", "b", products=[{"photoKey": "products/p/square.png"}] * 2)
+        self.assertTrue(answer["ok"], answer)
+
     def test_words_with_no_contrast_are_refused(self):
         answer = self.build("stat-frame", "a", ink="EFE8DC")
         self.assertFalse(answer["ok"])

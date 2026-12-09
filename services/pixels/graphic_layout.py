@@ -373,7 +373,7 @@ def offer_anchor(p, v, pieces, items):
         each = (bottom - top - between * (len(pieces) - 1)) / len(pieces)
         for i, piece in enumerate(pieces):
             y = top + i * (each + between)
-            p.products(f"product {i + 1}" if len(pieces) > 1 else "products", (0.54, y, 0.94, y + each), [piece])
+            p.products(f"product {i + 1}" if len(pieces) > 1 else "products", (0.555, y, 0.94, y + each), [piece])
     else:
         p.products("products", (0.12, 0.37, 0.88, 0.69), pieces)
         p.panel("offer band", (0, 0.74, 1, 1), p.accent, radius=0, bleed=True)
