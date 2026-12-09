@@ -129,6 +129,10 @@ export function layoutFaults(items: LayoutItems, proof: Pick<Fact, "claim" | "qu
   if (stage === "tof" && namesOffer(all)) faults.push("a top-of-funnel ad names no price, saving or delivery offer");
   const unproven = unprovenNumbers(all, proof);
   if (unproven.length > 0) faults.push(`no fact named in facts holds the number ${unproven.join(", ")}`);
+  // Who said it is a fact too: the name is in the source's words, never made up beside a real review.
+  if (items.by && !proof.some((fact) => [fact.quote, fact.claim].some((text) => flat(text).includes(flat(items.by as string))))) {
+    faults.push("no fact named in facts names who said it (by): give the buyer as the source names them, or leave by out");
+  }
   if (items.quote && !proof.some((fact) => flat(fact.quote).includes(flat(items.quote as string).replace(/[.!?]+$/, "")))) {
     faults.push("the quote is not in the exact words of a named fact: a buyer's words are printed as the source wrote them, or not at all");
   }
@@ -339,6 +343,9 @@ export class PixelService {
     const font = fontOf(brand.fontFiles, family, input.weight);
     if (!font) throw new Refusal(`The studio holds no font file ${family ? `of "${family}" ` : ""}for this brand. Save the brand's own font with font_save (the headline weight and the subline weight).`);
     const sub = fontOf(brand.fontFiles, input.subFamily ?? font.family, input.subWeight) ?? font;
+    // A variant that is still being built holds its place: a second build of it before the first is read would count as one more draft.
+    const busy = (await jobs.building(batch.id, idea.id)).find((job) => job.layout?.variant === input.variant);
+    if (busy) throw new Refusal(`Variant ${input.variant} of idea ${idea.id} is being built (job ${busy.id}). Read it with pixel_status first; a build after that takes its place.`);
     // A variant built again takes the place of the first one, so an idea never has more than its three.
     const before = all.filter((render) => render.kind === "draft" && render.layout === input.variant).at(-1);
     const view = await this.start(

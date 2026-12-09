@@ -727,7 +727,7 @@ class Layout(unittest.TestCase):
                     # the words go where the layout says, and pass every measure of type_set there
                     event = {"jobId": "j3", "batchId": "b1", "tool": "headline", "resultKey": "jobs/b1/j3.json", "outKey": "batches/b1/typesets/j3.jpg",
                              "input": {**draft["set"], "renderKey": draft["imageKey"], "fontKey": "brands/br1/fonts/dejavu-700.ttf", "headline": "Your walk starts in 5 seconds.",
-                                       "subline": "One sachet a day for your joints.", "case": "upper", "minHead": 0.03, "clearBelow": 0.04}}
+                                       "subline": "One sachet a day for your joints.", "case": "upper", "minHead": 0.05, "subRatio": 0.46, "gap": 0.45, "leading": 1.05, "clearBelow": 0.04}}
                     words = handler.work(event, self.store)
                     self.assertTrue(words["ok"], words)
 
@@ -761,11 +761,24 @@ class Layout(unittest.TestCase):
         draft = self.build("us-vs-them", "a")
         event = {"jobId": "j3", "batchId": "b1", "tool": "headline", "resultKey": "jobs/b1/j3.json", "outKey": "batches/b1/typesets/j3.jpg",
                  "input": {**draft["set"], "renderKey": draft["imageKey"], "fontKey": "brands/br1/fonts/dejavu-700.ttf", "headline": "One formula, not three.", "case": "upper",
-                           "minHead": 0.03, "clearBelow": 0.04, "logoKey": "brands/br1/square.png"}}
+                           "minHead": 0.05, "subRatio": 0.46, "gap": 0.45, "leading": 1.05, "clearBelow": 0.04, "logoKey": "brands/br1/square.png"}}
         answer = handler.work(event, self.store)
         self.assertTrue(answer["ok"], answer)
 
+    def test_every_pack_of_a_bundle_is_in_each_variant_of_the_offer(self):
+        for variant in "abc":
+            with self.subTest(variant=variant):
+                answer = self.build("offer-anchor", variant, products=[{"photoKey": "products/p/pack.png"}] * 3)
+                self.assertTrue(answer["ok"], answer)
+                # three packs: three dark bodies on the pale ground of the picture
+                dark = np.asarray(self.store.picture(answer["imageKey"]).convert("L")) < 120
+                h, w = dark.shape
+                # b stands them one above the other on the right; a and c in a row above the price
+                line = dark[:, w // 2:].sum(axis=1) > 20 if variant == "b" else dark[int(0.3 * h):int(0.72 * h)].sum(axis=0) > 20
+                runs = int(np.count_nonzero(np.diff(np.r_[0, line.astype(int)]) == 1))
+                self.assertGreaterEqual(runs, 3)
 
+    def test_words_with_no_contrast_are_refused(self):
         answer = self.build("stat-frame", "a", ink="EFE8DC")
         self.assertFalse(answer["ok"])
         self.assertIn("hard to read", answer["error"])

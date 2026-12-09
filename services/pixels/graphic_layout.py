@@ -368,8 +368,12 @@ def offer_anchor(p, v, pieces, items):
         price_block(p, (0.07, 0.52, 0.5, 0.72), items, p.ink, soft, "left")
         if note:
             pill(p, (0.07, 0.76, 0.52, 0.815), note, p.accent, p.on, "left")
-        # Beside the price there is room for one pack at a size that reads: a row of three would be small.
-        p.products("products", (0.54, 0.22, 0.94, 0.9), pieces[:1])
+        # Beside the price a row of three would be small: the packs of a bundle stand one above the other, each at a size that reads.
+        top, bottom, between = 0.22, 0.9, 0.035
+        each = (bottom - top - between * (len(pieces) - 1)) / len(pieces)
+        for i, piece in enumerate(pieces):
+            y = top + i * (each + between)
+            p.products(f"product {i + 1}" if len(pieces) > 1 else "products", (0.54, y, 0.94, y + each), [piece])
     else:
         p.products("products", (0.12, 0.37, 0.88, 0.69), pieces)
         p.panel("offer band", (0, 0.74, 1, 1), p.accent, radius=0, bleed=True)

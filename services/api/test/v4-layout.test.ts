@@ -172,8 +172,13 @@ describe("Engine v4: graphic layouts built in code", () => {
     expect(first.input).toMatchObject({ template: FORMAT[ideas[0]!.stage], variant: "a", size: [1024, 1280], bg: "F4EEE3", products: [{ photoKey: "brands/kaya/pack-1.png" }] });
     expect(studio.fal.calls).toHaveLength(0);
     // A variant built again takes the place of the first one: the idea keeps three drafts.
-    const again = await made(await layout(bof.id, "c", { items: { ...items(bof), note: "Free delivery" } }));
-    drafts[bof.id]![2] = again;
+    const again = await layout(bof.id, "c", { items: { ...items(bof), note: "Free delivery" } });
+    // While that build is not read, a second build of the variant is refused: it would count as one more draft.
+    expect(await layout(bof.id, "c", { items: items(bof) })).toMatchObject({ ok: false, error: expect.stringMatching(/pixel_status/) });
+    const redone = await made(again);
+    drafts[bof.id]![2] = redone;
+    // A buyer's name that no named fact holds is not printed.
+    expect(await layout(bof.id, "c", { items: { ...items(bof), by: "Mdm Tan, verified buyer" } })).toMatchObject({ ok: false, error: expect.stringMatching(/who said it/) });
     expect(await layout(bof.id, "d", { items: items(bof) })).toMatchObject({ ok: false });
 
     for (const list of Object.values(drafts)) for (const imageId of list) await look(imageId);
@@ -187,7 +192,7 @@ describe("Engine v4: graphic layouts built in code", () => {
     expect(board.ok ? "" : board.error).toBe("");
     expect(board.value.batch.state).toBe("waiting_pick");
     expect(board.value.ideas.map((entry: { drafts: unknown[] }) => entry.drafts.length)).toEqual([3, 3, 3]);
-    expect(board.value.ideas.find((entry: { idea: { id: string } }) => entry.idea.id === bof.id).drafts.map((draft: { image: { id: string } }) => draft.image.id)).toContain(again);
+    expect(board.value.ideas.find((entry: { idea: { id: string } }) => entry.idea.id === bof.id).drafts.map((draft: { image: { id: string } }) => draft.image.id)).toContain(redone);
 
     // No final before the owner's pick; then the picked layout again at full size, and no other.
     expect(await layout(bof.id, "a", { fromId: drafts[bof.id]![0] })).toMatchObject({ ok: false, error: expect.stringMatching(/R24/) });

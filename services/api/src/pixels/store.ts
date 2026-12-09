@@ -38,6 +38,12 @@ export class JobStore {
     return item ? record<StoredJob>(item) : undefined;
   }
 
+  /** The layout builds of an idea that have not ended: each holds its variant until pixel_status reads its result. */
+  async building(batchId: string, ideaId: string): Promise<StoredJob[]> {
+    const items = await this.table.query<Item & StoredJob>(pk(batchId), { prefix: "JOB#" });
+    return items.map((item) => record<StoredJob>(item)).filter((job) => job.layout && job.status === "queued" && job.out?.kind === "draft" && job.out.ideaId === ideaId);
+  }
+
   async get(batchId: string, jobId: string): Promise<StoredJob> {
     const item = await this.table.get<Item & StoredJob>(pk(batchId), sk(jobId));
     if (!item) throw new Refusal(`This batch has no pixel job ${jobId}.`);
