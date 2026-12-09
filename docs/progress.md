@@ -47,7 +47,9 @@ Plan: `docs/plans/2026-12-06-0730-feat-craft-gates-and-graphic-native-engine-v4-
 - [x] Local: `npm run check`, pixel tests, `npm run bench:check`, proof sheets on real packs.
 - [x] `PR #90`: CI green, Greptile approved, squash-merged, deployed (09-12-2026).
 - [x] Live: deploy probes passed; `rules_get` gives `2026-12-09.1`; `swipe_search` gives no v4 record; `v4_swipe_search` gives 544; the agent connects. Zero fal spend on a v4 batch is proven in the workflow test; confirm it on the spend ledger of the first live v4 batch.
-- [ ] Next: redo `00021` and `00025` on Engine v4 with `layout_build` (owner said v4 for both, 06-12-2026). Stop at the owner's pick; send nothing. Lipo Crystal `00027` final is done and attached.
+- [x] `00021` and `00025` redone on Engine v4 with `layout_build` (09-12-2026): 9 drafts each, shown with `outreach_show`. They wait for the owner's pick on each prospect's page. No final is made and nothing is sent. The draft step made no image-model call.
+- [ ] Next: when the owner picks, `outreach_next` names the brand; build the final with `layout_build({ fromId })`. If he picks none, read his notes first.
+- [ ] Known weak points of this round, from the blind critics (they judged no draft good enough to pay for): the stat, the price and the delivery line are printed twice (as the headline and as the format's part); the pack cutout edge is soft and the drawn shadow is faint on a dark colour; variant c of `editorial-headline` and variant b of `product-hero` give a narrow column, so a long headline comes out small; the logo is small. Lessons for the agent: approve the words with no ` | ` break (a forced break stops the wrap and the narrow variants fail `minHead`), give `logoColour` equal to the ink, and name a format part that adds a second fact instead of repeating the headline.
 
 ## Paused Live Outreach Work (Ready to Resume After PR2 / As Directed)
 
