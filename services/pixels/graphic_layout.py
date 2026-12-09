@@ -204,7 +204,7 @@ class Plate:
                 pd.ellipse((left - piece.width * 0.12, y1 - piece.width * 0.14, left + piece.width * 1.12, y1 + piece.width * 0.14), fill=70)
             self.im.paste(Image.new("RGB", self.im.size, mix(ground, (255, 255, 255), 0.5)), (0, 0), pool.filter(ImageFilter.GaussianBlur(0.03 * self.H)))
         soft = shadow.filter(ImageFilter.GaussianBlur(0.012 * self.H))
-        tight = shadow.filter(ImageFilter.GaussianBlur(0.003 * self.H)).point(lambda v: v * 0.6)
+        tight = shadow.filter(ImageFilter.GaussianBlur(0.003 * self.H)).point(lambda v: v * (0.95 if deep else 0.6))
         self.im.paste(Image.new("RGB", self.im.size, dark), (0, 0), Image.fromarray(np.maximum(np.asarray(soft), np.asarray(tight))))
         for piece, left, top in spots:
             self.im.paste(piece, (left, top), piece)

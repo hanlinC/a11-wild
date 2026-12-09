@@ -86,11 +86,14 @@ async function worded(imageId: string) {
 }
 const state = async () => (await callTool(studio, "batch_get", { batchId })).value.batch.state as string;
 
+let place: Record<string, unknown> = PLACE;
+
 beforeEach(async () => {
+  place = PLACE;
   studio = await createStudio({
     parallel: extractReply({ "https://kayalabs.example/greens": QUOTE }),
     net: fakeNet({ [FONT_CSS]: { body: `@font-face { font-family: 'Archivo'; src: url(${FONT_FILE}) format('truetype'); }` }, [FONT_FILE]: { body: TTF } }),
-    pixels: (event) => (event.tool === "layout_build" ? { ok: true, set: PLACE } : { ok: true }),
+    pixels: (event) => (event.tool === "layout_build" ? { ok: true, set: place } : { ok: true }),
   });
   await approvedClient(studio);
   await studio.services.v4Swipe.put({
@@ -197,6 +200,11 @@ describe("Engine v4: graphic layouts built in code", () => {
     // No final before the owner's pick; then the picked layout again at full size, and no other.
     expect(await layout(bof.id, "a", { fromId: drafts[bof.id]![0] })).toMatchObject({ ok: false, error: expect.stringMatching(/R24/) });
     for (const idea of ideas) expect((await callTool(studio, "pick_save", { batchId, ideaId: idea.id, imageId: drafts[idea.id]![0], ownerSaid: "this one" })).ok).toBe(true);
+    // A layout that changed since the draft was built gives no final: its words would stand where the old layout kept them.
+    place = { ...PLACE, logoWidth: 0.24 };
+    const moved = await layout(bof.id, "a", { fromId: drafts[bof.id]![0] });
+    expect((await callTool(studio, "pixel_status", { batchId, jobId: moved.value.id })).value).toMatchObject({ status: "failed", error: expect.stringMatching(/layouts changed/) });
+    place = PLACE;
     for (const idea of ideas) {
       const final = await made(await layout(idea.id, "b", { fromId: drafts[idea.id]![0], items: { price: "S$1" }, bg: "000000" }));
       const sent = studio.pixels.events.filter((event) => event.tool === "layout_build").at(-1)!;

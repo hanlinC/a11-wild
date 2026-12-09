@@ -731,6 +731,26 @@ class Layout(unittest.TestCase):
                     words = handler.work(event, self.store)
                     self.assertTrue(words["ok"], words)
 
+    def test_a_soft_fringe_is_cut_to_a_clean_edge_and_a_dark_ground_shows_the_shadow(self):
+        """How it could fail (owner, 09-12-2026, the first redo boards): the grey halo of the shop's backdrop comes with the pack and glows
+        on a dark colour; the cleaning eats the pack itself; the shadow has the colour of a dark ground, so the pack floats."""
+        soft = Image.new("RGBA", (200, 400), (255, 255, 255, 0))
+        halo = np.zeros((400, 200), np.uint8)
+        halo[50:350, 50:150] = 110  # a half-clear white fringe, 12 px wide, round an opaque pack
+        halo[62:338, 62:138] = 255
+        soft.putalpha(Image.fromarray(halo))
+        soft.paste((20, 40, 160), (62, 62, 138, 338))
+        self.store.add("products/p/pack.png", soft)
+        bg = (16, 24, 40)
+        plate = np.asarray(self.store.picture(self.build("product-hero", "a", bg="101828", ink="FFFFFF", accent="F4C542")["imageKey"]).convert("RGB")).astype(int)
+        blue = (plate[..., 2] > 120) & (plate[..., 0] < 60)
+        ys, xs = np.where(blue)
+        self.assertGreater(blue.sum(), 0.03 * blue.size)  # the pack is still there
+        self.assertLess(((plate.min(axis=2) > 200).sum()), 50)  # and its white fringe is not
+        under = plate[ys.max() + 2:ys.max() + 30, xs.min():xs.max()].sum(axis=2)
+        self.assertLess(under.min(), sum(bg) - 30)  # a shadow darker than the ground
+        self.assertGreater(under.max(), sum(bg) + 30)  # on ground lit lighter than it
+
     def test_a_scene_is_not_pasted_on_as_a_pack(self):
         rng = np.random.default_rng(3)
         self.store.add("products/p/pack.png", Image.fromarray(rng.integers(60, 200, (400, 300, 3), dtype=np.uint8)))

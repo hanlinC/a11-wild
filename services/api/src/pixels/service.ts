@@ -989,6 +989,15 @@ export class PixelService {
     return how;
   }
 
+  /** True when a final layout keeps another place for the words or the logo than its picked draft did: the layout code changed between the two. */
+  private async layoutChanged(job: StoredJob, result: PixelResult): Promise<boolean> {
+    if (!job.layout || job.out?.kind !== "final" || !job.out.fromId || !result.set) return false;
+    const before = (await this.deps.jobs.find(job.batchId, job.out.fromId))?.set;
+    if (!before) return false;
+    const names = [...new Set([...Object.keys(before), ...Object.keys(result.set)])];
+    return names.some((name) => JSON.stringify(before[name]) !== JSON.stringify(result.set?.[name]));
+  }
+
   private async result(job: StoredJob): Promise<PixelResult | undefined> {
     const body = await this.deps.pictures.read(job.resultKey, RESULT_BYTES);
     if (!body) return undefined;
@@ -1012,6 +1021,8 @@ export class PixelService {
         job = (await jobs.end(job, { status: "failed", error: "The tool did not answer. Send it again." })) ?? (await jobs.get(batchId, jobId));
       } else if (!result.ok || (job.out && result.imageKey !== job.out.key) || (!job.out && typeof result.passed !== "boolean")) {
         job = (await jobs.end(job, { status: "failed", error: String(result.error ?? "The tool gave no result.").slice(0, 600) })) ?? (await jobs.get(batchId, jobId));
+      } else if (await this.layoutChanged(job, result)) {
+        job = (await jobs.end(job, { status: "failed", error: "The studio's layouts changed after this draft was built, so its final would not be the picture the owner picked. Build the drafts of a new batch on the layouts as they are now, and show them to the owner again." })) ?? (await jobs.get(batchId, jobId));
       } else {
         const line = String(result.line ?? "").slice(0, 600);
         // What the job made or measured is saved before the job ends, so a read that stops half way is done again by the next one. Each write gives the same row again.
