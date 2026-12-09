@@ -30,6 +30,7 @@ import detail_merge  # noqa: E402
 import exposure  # noqa: E402
 import food_crop  # noqa: E402
 import food_grade  # noqa: E402
+import graphic_layout  # noqa: E402
 import headline  # noqa: E402
 import label_transfer  # noqa: E402
 import lock_measure  # noqa: E402
@@ -479,6 +480,7 @@ TYPE_FIELDS = {
     "--min-logo-gap": "the least gap",
     "--min-margin": "the least margin",
     "--min-clear": "the least clear space",
+    "--clear-below": "the clear band",
     "--min-head": "minHead",
     "--product-top": "productTop",
     "--logo-width": "logoWidth",
@@ -518,8 +520,8 @@ def set_type(job):
             argv += [flag, given[name]]
     for flag, name, low, high in (
         ("--wght", "weight", 100, 1000), ("--sub-wght", "subWeight", 100, 1000), ("--sub-ratio", "subRatio", 0.2, 1), ("--gap", "gap", 0, 2), ("--leading", "leading", 0.8, 2),
-        ("--min-head", "minHead", 0, 0.5), ("--product-top", "productTop", 0.01, 1), ("--min-clear", "minClear", 0.03, 0.5), ("--logo-width", "logoWidth", 0.02, 1),
-        ("--logo-top", "logoTop", 0, 0.9), ("--logo-x", "logoX", 0, 1), ("--footnote-size", "footnoteSize", 0.008, 0.05), ("--footnote-y", "footnoteY", 0.5, 0.99),
+        ("--min-head", "minHead", 0, 0.5), ("--product-top", "productTop", 0.01, 1), ("--min-clear", "minClear", 0.03, 0.5), ("--clear-below", "clearBelow", 0.03, 0.5), ("--logo-width", "logoWidth", 0.02, 1),
+        ("--logo-top", "logoTop", 0, 0.9), ("--logo-height", "logoHeight", 0.02, 0.5), ("--logo-x", "logoX", 0, 1), ("--footnote-size", "footnoteSize", 0.008, 0.05), ("--footnote-y", "footnoteY", 0.5, 0.99),
     ):
         if given.get(name) is not None:
             argv += [flag, fraction(given[name], name, low, high)]
@@ -875,7 +877,40 @@ def match_tone(job):
     return {"line": line}, out
 
 
+def build_layout(job):
+    """The plate of an Engine v4 ad, built in code from real cutouts on a flat brand colour. No image model is called."""
+    given = job.input
+    products = given.get("products")
+    if not isinstance(products, list) or not 1 <= len(products) <= 3 or any(not isinstance(product, dict) for product in products):
+        raise Refused("A layout shows one to three real photos of the product.")
+    pieces, fetched = [], {}
+    for product in products:
+        key = product.get("photoKey")
+        if key not in fetched:
+            job.input["_photo"] = key
+            photo = job.fetch("_photo")
+            try:
+                mask, box = job.cut(photo, product.get("cutout"))
+            except Refused as stop:
+                raise Refused(f"This photo cannot give a clean cutout ({str(stop).rstrip('.')}). Use a saved pack photo of the product alone on a plain backdrop, or ask the owner for one.") from None
+            fetched[key] = {"photo": photo, "alpha": mask, "box": [int(v) for v in box.split(",")]}
+        pieces.append(fetched[key])
+    size = given.get("size", [1024, 1280])
+    numbers(size, 2, "size")
+    out = job.out()
+    spec = {
+        "template": given.get("template"), "variant": given.get("variant"), "size": size,
+        "bg": colour(given.get("bg"), "bg"), "ink": colour(given.get("ink"), "ink"), "accent": colour(given.get("accent"), "accent"),
+        "font": job.font("fontKey"), "subFont": job.font("subFontKey") if given.get("subFontKey") is not None else None,
+        "wght": given.get("weight"), "subWght": given.get("subWeight"), "products": pieces, "items": given.get("items") or {},
+    }
+    _, line = run(graphic_layout.build, spec, out)
+    four_by_five(out, "The layout")
+    return {"line": line, "set": graphic_layout.words_place(spec["template"], spec["variant"], spec["ink"])}, out
+
+
 TOOLS = {
+    "layout_build": build_layout,
     "skeleton": skeleton,
     "reprint": reprint,
     "swap": swap,

@@ -679,5 +679,135 @@ class Repairs(unittest.TestCase):
         self.assertTrue(pc["ok"], pc)
 
 
+LAYOUT_ITEMS = {
+    "product-hero": {},
+    "editorial-headline": {"kicker": "Made in small batches in Singapore."},
+    "stat-frame": {"stat": "5 sec", "label": "to take one sachet, with no water"},
+    "offer-anchor": {"price": "S$205", "was": "S$230", "note": "Free Singapore shipping"},
+    "us-vs-them": {"ours": "Moveon", "theirs": "Three formulas", "rows": [{"ours": "One sachet a day", "theirs": "Three bottles"}, {"ours": "Eggshell membrane", "theirs": "Glucosamine alone"}, {"ours": "No water needed", "theirs": "Large tablets"}]},
+    "annotated-callout": {"callouts": [{"text": "Eggshell membrane"}, {"text": "One sachet a day"}, {"text": "No water needed"}, {"text": "30 sachets in a box"}]},
+    "social-proof": {"quote": "I take it before my morning walk and my knees feel easier.", "by": "Mdm Tan, verified buyer", "rating": "4.8", "count": "312 reviews"},
+}
+
+
+@unittest.skipUnless(os.path.isfile(FONT), "needs DejaVu Sans (on the Ubuntu CI runner)")
+class Layout(unittest.TestCase):
+    """layout_build, through the handler. How it could fail, written before the tool (owner, 06-12-2026, the first Engine v4 boards):
+    a part over another part or over the margin; words that do not fit, cut or shrunk until no phone reads them; words with no contrast;
+    a photo that is a scene or a collage pasted on as if it were a pack; a draft and a final that differ in layout; a plate whose
+    place for the words does not pass the measures of type_set; a price layout with no price."""
+
+    def setUp(self):
+        self.store = MemoryStore()
+        self.store.add("products/p/pack.png", packshot())
+        with open(FONT, "rb") as file:
+            self.store.files["brands/br1/fonts/dejavu-700.ttf"] = file.read()
+
+    def build(self, template, variant, **more):
+        given = {"template": template, "variant": variant, "bg": "F4EEE3", "ink": "1E2A26", "accent": "C2532B", "fontKey": "brands/br1/fonts/dejavu-700.ttf",
+                 "products": [{"photoKey": "products/p/pack.png"}], "items": LAYOUT_ITEMS.get(template, {}), **more}
+        event = {"jobId": "j1", "batchId": "b1", "tool": "layout_build", "input": given, "resultKey": "jobs/b1/j1.json", "outKey": f"batches/b1/drafts/{template}-{variant}-{given.get('size', [1024])[0]}.jpg"}
+        return handler.work(event, self.store)
+
+    def test_every_template_builds_a_plate_that_takes_the_words_and_is_the_same_layout_at_both_sizes(self):
+        for template in LAYOUT_ITEMS:
+            for variant in "abc":
+                with self.subTest(template=template, variant=variant):
+                    draft = self.build(template, variant)
+                    self.assertTrue(draft["ok"], draft)
+                    self.assertEqual(self.store.picture(draft["imageKey"]).size, (1024, 1280))
+                    final = self.build(template, variant, size=[1536, 1920])
+                    self.assertTrue(final["ok"], final)
+                    self.assertEqual(self.store.picture(final["imageKey"]).size, (1536, 1920))
+                    self.assertEqual(draft["set"], final["set"])
+                    # the same layout at two sizes: the measure a final must pass against its picked draft
+                    event = {"jobId": "j2", "batchId": "b1", "tool": "pick_check", "input": {"draftKey": draft["imageKey"], "renderKey": final["imageKey"]}, "resultKey": "jobs/b1/j2.json"}
+                    same = handler.work(event, self.store)
+                    self.assertTrue(same["ok"] and same["passed"], same)
+                    # the words go where the layout says, and pass every measure of type_set there
+                    event = {"jobId": "j3", "batchId": "b1", "tool": "headline", "resultKey": "jobs/b1/j3.json", "outKey": "batches/b1/typesets/j3.jpg",
+                             "input": {**draft["set"], "renderKey": draft["imageKey"], "fontKey": "brands/br1/fonts/dejavu-700.ttf", "headline": "Your walk starts in 5 seconds.",
+                                       "subline": "One sachet a day for your joints.", "case": "upper", "minHead": 0.05, "subRatio": 0.46, "gap": 0.45, "leading": 1.05, "clearBelow": 0.04}}
+                    words = handler.work(event, self.store)
+                    self.assertTrue(words["ok"], words)
+
+    def test_a_scene_is_not_pasted_on_as_a_pack(self):
+        rng = np.random.default_rng(3)
+        self.store.add("products/p/pack.png", Image.fromarray(rng.integers(60, 200, (400, 300, 3), dtype=np.uint8)))
+        answer = self.build("product-hero", "a")
+        self.assertFalse(answer["ok"])
+        self.assertIn("clean cutout", answer["error"])
+
+    def test_a_collage_with_decoration_joined_to_the_pack_is_refused(self):
+        picture = packshot(400, 400)
+        draw = ImageDraw.Draw(picture)
+        draw.arc((60, 20, 390, 380), 200, 80, fill=(210, 170, 40), width=14)  # a gold swoosh that crosses the pack
+        self.store.add("products/p/pack.png", picture)
+        answer = self.build("product-hero", "a")
+        self.assertFalse(answer["ok"])
+        self.assertIn("clean cutout", answer["error"])
+
+    def test_words_too_long_for_their_place_are_refused_and_never_cut(self):
+        items = {**LAYOUT_ITEMS["us-vs-them"], "rows": [{"ours": "Supercalifragilisticexpialidocious", "theirs": "Three bottles"}] * 3}
+        answer = self.build("us-vs-them", "b", items=items)
+        self.assertFalse(answer["ok"])
+        self.assertIn("does not fit", answer["error"])
+
+    def test_a_square_logo_fits_its_place_above_the_words(self):
+        # A square logo at the full logo width would be 14% of the height and stand in the words, which start at 15%.
+        logo = np.zeros((300, 300, 4), np.uint8)
+        logo[20:280, 20:280] = (30, 42, 38, 255)
+        self.store.add("brands/br1/square.png", Image.fromarray(logo, "RGBA"))
+        draft = self.build("us-vs-them", "a")
+        event = {"jobId": "j3", "batchId": "b1", "tool": "headline", "resultKey": "jobs/b1/j3.json", "outKey": "batches/b1/typesets/j3.jpg",
+                 "input": {**draft["set"], "renderKey": draft["imageKey"], "fontKey": "brands/br1/fonts/dejavu-700.ttf", "headline": "One formula, not three.", "case": "upper",
+                           "minHead": 0.05, "subRatio": 0.46, "gap": 0.45, "leading": 1.05, "clearBelow": 0.04, "logoKey": "brands/br1/square.png"}}
+        answer = handler.work(event, self.store)
+        self.assertTrue(answer["ok"], answer)
+
+    def test_every_pack_of_a_bundle_is_in_each_variant_of_the_offer(self):
+        for variant in "abc":
+            with self.subTest(variant=variant):
+                answer = self.build("offer-anchor", variant, products=[{"photoKey": "products/p/pack.png"}] * 3)
+                self.assertTrue(answer["ok"], answer)
+                # three packs: three dark bodies on the pale ground of the picture
+                dark = np.asarray(self.store.picture(answer["imageKey"]).convert("L")) < 120
+                h, w = dark.shape
+                # b stands them one above the other on the right; a and c in a row above the price
+                line = dark[:, w // 2:].sum(axis=1) > 20 if variant == "b" else dark[int(0.3 * h):int(0.72 * h)].sum(axis=0) > 20
+                runs = int(np.count_nonzero(np.diff(np.r_[0, line.astype(int)]) == 1))
+                self.assertGreaterEqual(runs, 3)
+
+    def test_two_square_packs_of_a_bundle_stand_clear_of_the_words(self):
+        # Two square packs fill the width of their place: they stood 1.6% from the words, under the least space.
+        square = np.full((400, 400, 3), 255, np.uint8)
+        square[50:350, 50:350] = (20, 40, 160)
+        self.store.add("products/p/square.png", Image.fromarray(square))
+        answer = self.build("offer-anchor", "b", products=[{"photoKey": "products/p/square.png"}] * 2)
+        self.assertTrue(answer["ok"], answer)
+
+    def test_words_with_no_contrast_are_refused(self):
+        answer = self.build("stat-frame", "a", ink="EFE8DC")
+        self.assertFalse(answer["ok"])
+        self.assertIn("hard to read", answer["error"])
+
+    def test_an_accent_too_pale_for_the_background_gives_its_place_to_the_ink(self):
+        # The real failure: a yellow accent on white. The number is then set in the ink, and the build is not refused.
+        for template, variant in (("stat-frame", "a"), ("stat-frame", "c"), ("us-vs-them", "a"), ("offer-anchor", "c"), ("social-proof", "b")):
+            with self.subTest(template=template, variant=variant):
+                answer = self.build(template, variant, bg="FFFFFF", ink="24202A", accent="E5B80B")
+                self.assertTrue(answer["ok"], answer)
+
+    def test_an_offer_with_no_price_is_refused(self):
+        answer = self.build("offer-anchor", "a", items={"note": "Free Singapore shipping"})
+        self.assertFalse(answer["ok"])
+        self.assertIn("price", answer["error"])
+
+    def test_a_format_that_needs_a_real_photograph_is_not_built(self):
+        answer = self.build("ugc-native", "a", items={})
+        self.assertFalse(answer["ok"])
+        self.assertIn("template is one of", answer["error"])
+
+
 if __name__ == "__main__":
     unittest.main()

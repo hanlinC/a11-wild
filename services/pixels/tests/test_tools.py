@@ -545,6 +545,46 @@ class Headline(Tmp):
     def test_a_bad_accent_colour_is_refused(self):
         self.assertIn("--accent-color must be a hex colour", exit_message(self.run_, "--font", self.FONT, "--headline", "Hi there", "--area", "0,0,1,1", "--accent", "hi", "--accent-color", "FF00000"))
 
+    def run_on(self, picture, *extra):
+        src = self.save("in.png", picture)
+        out = os.path.join(self.dir.name, "out.jpg")
+        with contextlib.redirect_stdout(io.StringIO()):
+            headline.main(["--in", src, "--out", out, "--font", self.FONT, *extra])
+        return out
+
+    def test_nothing_stands_behind_the_words_or_in_the_band_under_them(self):
+        # Owner, 06-12-2026 (two Engine v4 boards): a headline was set over the leaves of a plant, a subline touched
+        # the top of a box, and a navy logo went on a navy backdrop. The pictures are the owner's: these are stand-ins
+        # with the same measures (thin leaves behind the words; a pack edge and its print just under them).
+        words = ["--headline", "Your morning walk", "--area", "0.1,0.2,0.9,0.3"]
+        plain = np.full((1280, 1024, 3), 225, dtype=np.uint8)
+        self.run_on(plain, *words, "--clear-below", "0.04")
+        leaves = plain.copy()
+        for x in range(120, 900, 14):  # thin dark leaves across the lines of the words
+            cv2.line(leaves, (x, 240), (x + 30, 400), (188, 196, 188), 5)  # pale: under the sharp-edge step, so only this measure sees them
+        self.assertIn("behind the words", exit_message(self.run_on, leaves, *words, "--clear-below", "0.04"))
+        pack = plain.copy()
+        with contextlib.redirect_stdout(io.StringIO()):
+            end = np.where(np.asarray(Image.open(self.run_on(plain, *words)).convert("L")) < 100)[0].max()
+        pack[end + 20:, 300:700] = 250  # the pack top 20 px (1.6%) under the words
+        for y in range(end + 26, 1200, 12):
+            pack[y:y + 4, 320:680] = 40  # its print
+        self.assertIn("under the words", exit_message(self.run_on, pack, *words, "--clear-below", "0.04"))
+        self.run_on(pack, *words)  # not measured unless asked: a v1 or v3 picture is as before
+        room = plain.copy()
+        room[end + 90:, 300:700] = pack[end + 20:-70, 300:700]  # the same pack 7% under the words
+        self.run_on(room, *words, "--clear-below", "0.04")
+
+    def test_a_logo_set_with_the_words_is_measured_against_its_backdrop(self):
+        navy = np.zeros((1280, 1024, 3), dtype=np.uint8)
+        navy[:] = (10, 20, 47)  # 0A142F
+        logo = os.path.join(self.dir.name, "navy.png")
+        Image.new("RGBA", (300, 90), (10, 20, 47, 255)).save(logo)
+        words = ["--headline", "Grab two boxes", "--area", "0.1,0.2,0.9,0.3", "--color", "FFFFFF", "--logo", logo]
+        self.assertIn("the logo is hard to see", exit_message(self.run_on, navy, *words))
+        Image.new("RGBA", (300, 90), (255, 255, 255, 255)).save(logo)
+        self.run_on(navy, *words)
+
     def test_an_accented_capital_stays_inside_the_area(self):
         out, msg = self.run_("--font", self.FONT, "--headline", "Élan", "--case", "upper", "--area", "0.1,0.3,0.9,0.5")
         a = np.asarray(Image.open(out).convert("L"))

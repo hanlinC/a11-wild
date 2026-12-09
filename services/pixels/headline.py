@@ -75,6 +75,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageStat
 FORMATS = ["JPEG", "PNG", "WEBP"]
 MAX_LINES = 3
 MIN_LC = 40  # APCA lightness contrast that every line of words needs (ported from a11-adgen)
+TEXT_BUSY = 0.06  # the largest share of fine detail under one line of words: a leaf, a prop or a pack edge behind them (owner, 06-12-2026)
+CLEAR_BUSY = 0.02  # the largest share of fine detail in the clear band under the words (--clear-below)
 LOGO_BUSY = 0.15  # the largest share of fine detail behind a logo set alone (engine 1)
 FOOT_MARGIN = 0.025  # the footnote is small: it may sit closer to the bottom edge than --min-margin (owner, 20-11-2026, the mirror ad)
 GOOGLE_CSS = "https://fonts.googleapis.com/css2?family={family}:wght@{wght}"
@@ -299,12 +301,14 @@ def body_centre(logo):
     return (runs[0][0] + runs[keep - 1][1] + 1) / 2
 
 
-def busy_share(im, box):
-    """The share of pixels in box (x0, y0, x1, y1) with fine detail: an object edge or texture, not a smooth backdrop or light fall-off."""
+def busy_share(im, box, pad=60):
+    """The share of pixels in box (x0, y0, x1, y1) with fine detail: an object edge or texture, not a smooth backdrop or light fall-off.
+    pad is how far outside the box the blur reads; 0 judges the box alone, so a thing that stands beside it does not count."""
     s = im.height / 1280
-    crop = im.convert("L").crop((max(0, box[0] - 60), max(0, box[1] - 60), min(im.width, box[2] + 60), min(im.height, box[3] + 60)))
+    box = tuple(int(v) for v in box)
+    crop = im.convert("L").crop((max(0, box[0] - pad), max(0, box[1] - pad), min(im.width, box[2] + pad), min(im.height, box[3] + pad)))
     fine, wide = crop.filter(ImageFilter.GaussianBlur(2 * s)), crop.filter(ImageFilter.GaussianBlur(20 * s))
-    ox, oy = box[0] - max(0, box[0] - 60), box[1] - max(0, box[1] - 60)
+    ox, oy = box[0] - max(0, box[0] - pad), box[1] - max(0, box[1] - pad)
     w, h = box[2] - box[0], box[3] - box[1]
     fa = np.asarray(fine, dtype=np.int16)[oy:oy + h, ox:ox + w]
     wa = np.asarray(wide, dtype=np.int16)[oy:oy + h, ox:ox + w]
@@ -468,8 +472,10 @@ def main(argv=None):
     p.add_argument("--min-head", type=float, default=0, help="stop when the headline size is under this share of the picture height (engine 3: 0.07)")
     p.add_argument("--product-top", type=float, default=None, help="the product's top edge, x the picture height: the text must end --min-clear above it")
     p.add_argument("--min-clear", type=float, default=0.04, help="clear space between the text and --product-top, x the picture height")
+    p.add_argument("--clear-below", type=float, default=0, help="measure the picture under each line of the words, and a band of this height (x the picture height) below them, as wide as the words: stop when a product, a prop or any object stands there. The band is measured on the picture, so it holds when --product-top is not given")
     p.add_argument("--logo", help="the kit logo (PNG), drawn above the words: a preview on drafts, the real logo on a final built in code (creative-playbook 7.7)")
     p.add_argument("--logo-width", type=float, default=0.25, help="logo width, x the picture width")
+    p.add_argument("--logo-height", type=float, default=0, help="the most the logo may be high, x the picture height (0: no limit): a square or tall logo is made narrower than --logo-width to fit")
     p.add_argument("--logo-top", type=float, default=0.045, help="logo top, x the picture height")
     p.add_argument("--min-margin", type=float, default=0.04, help="breathing space (owner, 20-11-2026): the text area, the logo and the footnote stay at least this share of the width (sides) or height (top, bottom) from the picture edge")
     p.add_argument("--min-logo-gap", type=float, default=0.03, help="clear space between the logo bottom and the text top, x the picture height")
@@ -590,6 +596,9 @@ def main(argv=None):
         if logo.getbbox():
             logo = logo.crop(logo.getbbox())  # trim a transparent border, as compose_final does
         lw = max(1, int(W * a.logo_width))
+        if a.logo_height:
+            # A square or tall logo at the full width would stand in the words: it is made smaller to fit the height of its place.
+            lw = max(1, min(lw, int(H * a.logo_height * logo.width / logo.height)))
         logo = logo.resize((lw, max(1, round(logo.height * lw / logo.width))), Image.LANCZOS)
         ly = int(H * a.logo_top)
         lx = round(W / 2 - body_centre(logo)) if a.logo_x is None else round(W * a.logo_x)
@@ -620,6 +629,22 @@ def main(argv=None):
         at = split_edge(src, b, vertical=False)
         if at is not None:
             sys.exit(across.format("across", 100 * at / H, "height"))
+    # Nothing behind the words (owner, 06-12-2026: a headline was set over the leaves of a plant).
+    for b in boxes if a.clear_below else ():
+        share = busy_share(src, b, pad=0)
+        if share > TEXT_BUSY:
+            sys.exit(f"an object or a texture is behind the words at {100 * b[1] / H:.1f}% of the height ({100 * share:.0f}% of the line's box has detail, more than {100 * TEXT_BUSY:.0f}%): "
+                     "move --area onto a plain part of the backdrop, or render the picture with nothing behind the words")
+    # Breathing space under the words, measured on the picture (owner, 06-12-2026: a subline touched the top of a box).
+    if not (math.isfinite(a.clear_below) and 0 <= a.clear_below < 0.5):
+        sys.exit("--clear-below must be from 0 to less than 0.5")
+    if a.clear_below and union:
+        band = (int(union[0][0]), ink[0] + 1, int(union[0][2]), min(H, ink[0] + 1 + round(a.clear_below * H)))
+        if band[3] - band[1] >= 2:
+            share = busy_share(src, band, pad=0)
+            if share > CLEAR_BUSY:
+                sys.exit(f"something stands in the {100 * a.clear_below:.0f}% of the height under the words (they end at {100 * ink[0] / H:.1f}%; {100 * share:.0f}% of that band has detail): "
+                         "the words need clear space above the product and every prop. Move --area up, make it shorter, or use a draft with more room")
     # Words you can read (ported from a11-adgen, 26-11-2026): each run of one colour needs APCA Lc >= MIN_LC.
     for b, fill in runs:
         back = backdrop_colour(src, b)
@@ -635,6 +660,7 @@ def main(argv=None):
     if a.footnote:
         foot(im, a, sub_path, color, bx0, bx0 + bw)
     if logo:
+        logo_check(src, logo, lx, ly)  # found 06-12-2026: a navy logo went on a navy backdrop, and no step measured it
         im.paste(logo, (lx, ly), logo)
     im.save(a.out, quality=95)
     for n in (note, sub_note):

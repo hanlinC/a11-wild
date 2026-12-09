@@ -34,6 +34,21 @@ Durable state tracker for `a11-wild`. Any agent resuming after a context wipe sh
 
 ---
 
+## Current Track (09-12-2026): Shared Craft Gates + Graphic-Native Engine v4
+
+Why: the owner rejected the first Engine v4 boards of Everything Good (`00021`) and Wayne Moveon (`00025`) on 06-12-2026 (AI rooms and props, words over the product, weak contrast, dashes, one layout repeated). Cause: v4 used the photographic path of v2. The swipe library is not the cause.
+
+Plan: `docs/plans/2026-12-06-0730-feat-craft-gates-and-graphic-native-engine-v4-plan.md`. Branch: `feat/v4-graphic-native-and-craft-gates`. Review bot: Greptile (owner, 09-12-2026), in place of Devin Review.
+
+- [x] Dash ban in the words of every engine (`services/api/src/ideas/checks.ts`).
+- [x] `type_set` measures the real pixels behind and under the words (`services/pixels/headline.py`, `--clear-below`).
+- [x] `layout_build`: v4 drafts and finals are layouts built in code (`services/pixels/graphic_layout.py`), 7 formats x 3 variants, no image model. `render_submit` and `skeleton_make` refuse v4.
+- [x] House rules `2026-12-09.1`, v4 prompt, critic packet, decisions.
+- [x] Local: `npm run check`, pixel tests, `npm run bench:check`, proof sheets on real packs.
+- [ ] Pull request, CI, Greptile clean, squash-merge, deploy.
+- [ ] Live probes: `rules_get` gives `2026-12-09.1`; `swipe_search` gives no v4 record; owner sign-in and agent connection work; a v4 batch spends nothing on fal.
+- [ ] Then, and only then: redo `00021` and `00025`. Lipo Crystal `00027` final is done and attached.
+
 ## Paused Live Outreach Work (Ready to Resume After PR2 / As Directed)
 
 Golden Engine v2 (`PR #88`) is now deployed live on AWS (`rulesVersion: 2026-12-06.1`). Inspect live prospect states directly in the private studio (`outreach_list` / `batch_get`) when resuming pending outreach prospect remakes and high-res finals rather than storing prospect identifiers or owner decisions in this public repository.

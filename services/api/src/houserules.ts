@@ -6,7 +6,7 @@ import type { BatchKind } from "@a11-wild/shared";
  * Change the text only with the owner's say, add a line to docs/decisions.md,
  * and raise RULES_VERSION so that every client reads the rules again.
  */
-export const RULES_VERSION = "2026-12-06.2";
+export const RULES_VERSION = "2026-12-09.1";
 
 /** `main` runs the batch. `writer` writes the ideas and the words. `art_director` makes and checks the pictures. `critic` judges blind. */
 export const RULE_ROLES = ["main", "writer", "art_director", "critic"] as const;
@@ -100,8 +100,8 @@ export const HOUSE_RULES: readonly HouseRule[] = [
   {
     id: "drafts",
     roles: ["main", "art_director"],
-    kinds: ["v1", "v2", "v4"],
-    text: "In v1, make two drafts for each idea that differ in camera, crop or scale. In v2 and v4, make three drafts for each idea. In v2 and v4, build each from its own skeleton; in v1, draw directly from the real product and prop photos or use a skeleton when locking a pack. Change the camera, the crop and the scale, not only the backdrop.",
+    kinds: ["v1", "v2"],
+    text: "In v1, make two drafts for each idea that differ in camera, crop or scale. In v2, make three drafts for each idea. In v2, build each from its own skeleton; in v1, draw directly from the real product and prop photos or use a skeleton when locking a pack. Change the camera, the crop and the scale, not only the backdrop.",
   },
   {
     id: "reference-ads",
@@ -181,7 +181,7 @@ export const HOUSE_RULES: readonly HouseRule[] = [
   {
     id: "v1-v2-redo",
     roles: MAKERS,
-    kinds: ["v1", "v2", "v4"],
+    kinds: ["v1", "v2"],
     text: "A v1 or v2 draft whose checks reject it (a D item, or two F items) may be made again once with redo, in both client and outreach batches. A draft built round a skeleton may be made again round the same one. The new draft takes the old one's place and needs its own checks and, in client batches, a fresh critic rank. Make any redo before the board is checked (before type_set finishes on the last draft in outreach, or before the critic ranks the drafts in client batches): once checked, drafts are not made again.",
   },
   {
@@ -348,7 +348,7 @@ export const HOUSE_RULES: readonly HouseRule[] = [
     id: "v4-winning-format",
     roles: ALL,
     kinds: V4,
-    text: "Engine v4 adapts proven static ad structures from its isolated v4 swipe library (v4_swipe_search / v4_swipe_get) — never from v1/v2/v3 swipe_search. Every v4 idea names a real swipeRefId and formatArchetype (us-vs-them, annotated-callout, social-proof, editorial-headline, offer-anchor, before-after, product-hero, ugc-native). Adapt ONLY the visual architecture, hierarchy, and commercial rhythm; NEVER copy the reference brand's name, claims, words, logo, or assets. Every claim, number, and product photo must come from the target brand's own saved facts and real product photos, and every draft and final goes through our full Python pixel kit (skeleton, pack_check, lock_measure, photo_finish, type_set, and targeted repairs). The owner picks drafts and finals.",
+    text: "Engine v4 makes graphic ads, not photographs. It adapts a proven static ad format from its own swipe library (v4_swipe_search, v4_swipe_get), never from swipe_search. Every v4 idea names a real swipeRefId and a formatArchetype the studio builds in code: stat-frame, offer-anchor, us-vs-them, annotated-callout, social-proof, product-hero or editorial-headline. ugc-native and before-after need a real photograph of a person or of a result, so they are refused: never fake one. The three ads of a batch use three different formats. Adapt the structure, the hierarchy and the selling rhythm of the reference only; never its brand name, claims, words, logo or pictures. A v4 draft is a layout (layout_build): a clean cutout of the real saved pack photo with a drawn contact shadow, on a flat colour of the brand's saved palette, with the parts of the format. No image model makes any part of a v4 ad: no room, no surface, no prop, no hand. render_submit, skeleton_make, pack_check and photo_finish are not part of v4. Build three drafts of each idea, the variants a, b and c. Every item a layout prints (a number, a price, a rating, a buyer's words, a table row, a callout) is in a saved fact you name in facts; a quote is printed in the source's exact words. A top-of-funnel layout names no price or offer; a bottom-of-funnel layout carries the offer. The headline and the subline keep the Engine v2 bar for their funnel stage, and hold no dash. type_set puts the approved words and the logo in the place the layout keeps for them; you do not choose the place. Look at every layout at phone size before the owner does: the words, the product and each part have clear space between them, and nothing touches. A final is the picked draft's layout at full size (layout_build with fromId), then pick_check, checks_save and type_set. The owner picks the drafts; nothing is picked, finished or sent for him.",
   },
   {
     id: "missing-step",

@@ -32,6 +32,23 @@ export class RenderStore {
     return render;
   }
 
+  /** A layout that the studio built in code: it is done when it is written, no model made it, and the ledger holds nothing for it. Written again, it is the same row. */
+  async built(input: Pick<StoredRender, "id" | "batchId" | "ideaId" | "kind" | "layout" | "fromId" | "redoOf" | "createdAt">): Promise<StoredRender> {
+    const render: StoredRender = {
+      ...input,
+      status: "done",
+      imageId: input.id,
+      prompt: "",
+      usd: 0,
+      fal: { requestId: "", statusUrl: "", responseUrl: "" },
+      reservation: { month: "", sk: "", micro: 0 },
+      stageCount: 0,
+      updatedAt: input.createdAt,
+    };
+    await this.table.put({ pk: pk(render.batchId), sk: sk(render.id), ...render });
+    return render;
+  }
+
   async get(batchId: string, renderId: string): Promise<StoredRender> {
     const item = await this.table.get<Item & StoredRender>(pk(batchId), sk(renderId));
     if (!item) throw new Refusal(`This batch has no render ${renderId}. render_list gives its renders.`);

@@ -180,6 +180,13 @@ describe("Engine v4 (Winning-Format Adaptation) & isolated v4 swipe library", ()
     expect(refusedUnknownRef.ok).toBe(false);
     expect(refusedUnknownRef.error).toContain("not in the isolated v4 swipe library");
 
+    // Refuses a dash in the words at the save, before a critic or the owner reads them
+    const dashed = makeV4Burst(factId, "v4-gruns-01-abc123def456", "us-vs-them");
+    dashed[0] = { ...dashed[0]!, subline: "One sachet \u2014 every morning." };
+    const refusedDash = await callTool(studio, "ideas_save", { batchId: batch.id, ideas: dashed, rulesVersion: RULES_VERSION });
+    expect(refusedDash.ok).toBe(false);
+    expect(refusedDash.error).toContain("dash");
+
     // Succeeds with valid v4 swipeRefId + formatArchetype
     const okIdeas = await callTool(studio, "ideas_save", {
       batchId: batch.id,

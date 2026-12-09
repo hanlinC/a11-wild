@@ -138,7 +138,7 @@ export function studioTools(parts: StudioParts) {
   const showcaseStore = new ShowcaseStore(table);
   const showcase = new ShowcaseService({ references, store: showcaseStore, pictures, made });
   const render = new RenderService({ directions, batches, brands, images, renders, picks, critic: criticStore, ledger, gate, fal, pictures, finals: board, made });
-  const pixels = new PixelService({ batches, brands, images, checks, picks, board, renders, jobs, pictures, copy, directions, runner: parts.pixelRunner, now });
+  const pixels = new PixelService({ batches, brands, images, checks, picks, board, renders, jobs, pictures, copy, directions, facts, critic: criticStore, runner: parts.pixelRunner, now });
   const packs = new PackStore(table);
   const results = new ResultStore(table, now);
   const commentStore = new CommentStore(table, now);

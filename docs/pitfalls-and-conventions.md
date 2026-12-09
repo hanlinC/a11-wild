@@ -19,9 +19,9 @@ Human engineers and AI agents contribute to the main repository, often through f
 - **Branches:** work on a focused branch (`feat/`, `fix/`, `docs/`, `chore/`, `ci/`). When inspecting or updating a pull request, always check out the exact PR branch name — never create a local `pr-*` branch.
 - **Sync after merge:** once a pull request is merged to `upstream/main`, fast-forward your local `main` and push it to `origin/main` so your fork stays in sync, then delete the merged feature branch.
 - **Auto-merge vs fork PRs:**
-  - When an agent has push/merge access to the main repository, the standing auto-merge rule in `AGENTS.md` section 7 applies (CI green, Devin Review clean, all findings resolved, confident).
-  - When contributing from a fork without merge access on the main repository, open the pull request and hand the owner the link once CI and Devin Review are green.
-- **Devin Review bar:** fix every real bug, behavioural regression and security finding, and push until Devin Review finishes with 0 new issues on the newest commit. Purely stylistic preferences or out-of-scope feature notes do not require code changes.
+  - When an agent has push/merge access to the main repository, the standing auto-merge rule in `AGENTS.md` section 7 applies (CI green, the Greptile review clean, all findings resolved, confident).
+  - When contributing from a fork without merge access on the main repository, open the pull request and hand the owner the link once CI and the Greptile review are green.
+- **Greptile review bar:** fix every real bug, behavioural regression and security finding, and push until the Greptile review finishes with 0 new issues on the newest commit. Purely stylistic preferences or out-of-scope feature notes do not require code changes.
 - **After every deploy:** confirm the deploy workflow (`avrea-ubuntu-latest-2-vcpu` runner) passed all live probes, verify the owner can still sign in, and verify an agent can still connect through the live `a11-wild` MCP.
 
 ## 3. AWS and MCP session hygiene
