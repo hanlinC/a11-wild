@@ -35,7 +35,8 @@ const ITEMS = {
   "offer-anchor": { price: "S$49", was: "S$58", note: "Free SG delivery" },
 } as const;
 
-const QUOTE = "Two boxes S$49 (usual S$58), free SG delivery, 1 sachet daily.";
+// The page writes whole prices with cents (S$49.00); the ad writes S$49. One number (owner's batch, 09-12-2026: S$9.00 on the page, S$9 refused).
+const QUOTE = "Two boxes S$49.00 (usual S$58.00), free SG delivery, 1 sachet daily.";
 
 let studio: Studio;
 let batchId: string;
@@ -110,7 +111,7 @@ beforeEach(async () => {
   });
   const { saved } = await studio.services.facts.save(
     product.id,
-    [{ claim: "Two boxes cost S$49, down from S$58, with free SG delivery; 1 sachet daily, stirs into water.", quote: QUOTE, url: "https://kayalabs.example/greens" }],
+    [{ claim: "Two boxes cost S$49.00, down from S$58.00, with free SG delivery; 1 sachet daily, stirs into water.", quote: QUOTE, url: "https://kayalabs.example/greens" }],
     "owner@example.com",
   );
   factId = saved[0]!.id;
