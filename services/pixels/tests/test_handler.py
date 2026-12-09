@@ -738,6 +738,16 @@ class Layout(unittest.TestCase):
                     band = np.asarray(self.store.picture(words["imageKey"]).convert("RGB")).astype(int)[int(0.06 * 1280):int(0.10 * 1280)]
                     self.assertGreater((np.abs(band - (30, 42, 38)).sum(axis=2) < 40).sum(), 3000)  # the logo is drawn in its place
 
+    def test_a_callout_layout_has_a_full_size_pack_and_draws_no_pointer_or_rule(self):
+        """How it could fail (owner, 09-12-2026, the second redo boards): the pack is small in a narrow place, with half the picture
+        empty; lines, dots and rules of the accent are drawn, which the owner reads as decoration."""
+        for variant in "ab":
+            with self.subTest(variant=variant):
+                plate = np.asarray(self.store.picture(self.build("annotated-callout", variant, bg="101828", ink="FFFFFF", accent="F4C542")["imageKey"]).convert("RGB")).astype(int)
+                ys, _ = np.where((plate[..., 2] > 120) & (plate[..., 0] < 60))
+                self.assertGreater(ys.max() - ys.min(), (0.4 if variant == "b" else 0.28) * 1280)  # the pack fills its place
+                self.assertEqual((np.abs(plate - (244, 197, 66)).sum(axis=2) < 60).sum(), 0)  # nothing of the accent is drawn
+
     def test_a_soft_fringe_is_cut_to_a_clean_edge_and_a_dark_ground_shows_the_shadow(self):
         """How it could fail (owner, 09-12-2026, the first redo boards): the grey halo of the shop's backdrop comes with the pack and glows
         on a dark colour; the cleaning eats the pack itself; the shadow has the colour of a dark ground, so the pack floats."""

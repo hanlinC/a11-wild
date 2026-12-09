@@ -6,7 +6,7 @@ import type { BatchKind } from "@a11-wild/shared";
  * Change the text only with the owner's say, add a line to docs/decisions.md,
  * and raise RULES_VERSION so that every client reads the rules again.
  */
-export const RULES_VERSION = "2026-12-09.1";
+export const RULES_VERSION = "2026-12-09.2";
 
 /** `main` runs the batch. `writer` writes the ideas and the words. `art_director` makes and checks the pictures. `critic` judges blind. */
 export const RULE_ROLES = ["main", "writer", "art_director", "critic"] as const;
@@ -255,7 +255,7 @@ export const HOUSE_RULES: readonly HouseRule[] = [
     id: "type",
     roles: MAKERS,
     kinds: WORDS,
-    text: "The model paints no words. The approved words are set in code (type_set) in the brand's own primary font, never another family. When that font is the logo's own face, use the brand's next site font. Poster style: the headline in capitals at the heaviest weight, leading 1.02–1.08, 2 or 3 short stacked lines, no one-word line alone; a soft display serif stays in sentence case. The subline at Medium/SemiBold (never Light), in sentence case, at 0.44 to 0.50 of the headline size, with generous gap (0.45+ of headline size) so the lockup never feels choked. Minimum headline floor: 0.06 of picture height so every headline and subline reads effortlessly at phone size. 'A tiny bit bigger' means about 5%. When type_set says it used a fallback font, tell the owner before he judges the type.",
+    text: "The model paints no words. The approved words are set in code (type_set) in the brand's own primary font, never another family. When that font is the logo's own face, use the brand's next site font. Poster style: the headline in capitals at the heaviest weight, leading 1.02–1.08, 2 or 3 short stacked lines, no one-word line alone; a soft display serif stays in sentence case. In a layout built in code (v4) the headline takes the face, weight and case of the brand's own site headline instead, so a brand that sets a light serif is never made heavy. The subline at Medium/SemiBold (never Light), in sentence case, at 0.44 to 0.50 of the headline size, with generous gap (0.45+ of headline size) so the lockup never feels choked. Minimum headline floor: 0.06 of picture height so every headline and subline reads effortlessly at phone size. 'A tiny bit bigger' means about 5%. When type_set says it used a fallback font, tell the owner before he judges the type.",
   },
   {
     id: "type-space",

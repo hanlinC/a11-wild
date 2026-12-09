@@ -83,7 +83,7 @@ export function pixelTools({ pixels }: { pixels: PixelService }): ToolDefinition
             ours: line(26).optional().describe("us-vs-them: the name of our column."),
             theirs: line(26).optional().describe("us-vs-them: the name of the other column: a kind of product, never a named brand."),
             rows: z.array(z.object({ ours: line(34), theirs: line(34) }).strict()).min(3).max(4).optional().describe("us-vs-them: three or four rows."),
-            callouts: z.array(z.object({ text: line(44) }).strict()).min(3).max(4).optional().describe("annotated-callout: three or four short facts that point at the product."),
+            callouts: z.array(z.object({ text: line(44) }).strict()).min(3).max(4).optional().describe("annotated-callout: three or four short facts set as plain words beside the product."),
             quote: line(150).optional().describe("social-proof: a buyer's words, exactly as a saved fact quotes them."),
             by: line(40).optional().describe("social-proof: who said it, as the source names them."),
             rating: line(5).optional().describe("social-proof: the rating out of 5 as a number, such as 4.8."),
