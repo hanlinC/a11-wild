@@ -235,8 +235,15 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
         }));
         const product = await brands.product(batch.productId);
         const names = photoNames(product.photos);
+        // A v4 idea that remakes a reference made of words alone shows no photo.
+        const wordsAlone = new Set<number>();
+        if (batch.kind === "v4") {
+          for (const [index, entry] of clean.entries()) {
+            if (!entry.formatArchetype && entry.swipeRefId && (entry.shows ?? []).length === 0 && (await v4Swipe.get(entry.swipeRefId))?.needs === "none") wordsAlone.add(index);
+          }
+        }
         const faults = worded
-          ? burstFaults(clean, await facts.list(product.id), names)
+          ? burstFaults(clean, await facts.list(product.id), names, wordsAlone)
           : [
               ...ideaFaults(clean),
               ...clean.flatMap((entry, index) => {

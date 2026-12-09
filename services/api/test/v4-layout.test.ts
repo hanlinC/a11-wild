@@ -224,7 +224,8 @@ describe("Engine v4: graphic layouts built in code", () => {
     /* How it could fail, written first (owner, 09-12-2026): a reference that needs a person or a prop is taken, and the picture is faked;
        the three ads remake one reference; a remake prints a number no fact holds; a remake is built with no structure at all;
        the final is built from another composition than the picked draft. */
-    const REFS = ["v4-native-01-058a52ccf52f", "v4-gruns-02-0211bd9d57b0", "v4-gruns-03-010662a6b41f"];
+    // The first is made of words alone (it needs no picture): its remake is built with no photo.
+    const REFS = ["v4-words-01-204efe884dff", "v4-gruns-02-0211bd9d57b0", "v4-native-01-058a52ccf52f"];
     const PERSON = "v4-hers-01-013f5455d1c5";
     for (const id of [...REFS, PERSON]) {
       await studio.services.v4Swipe.put({ id, brand: "Ref", category: "Health & Wellness", rank: 1, launch: "2026-07-07", days: 90, trend: "", hook: "A hook", angle: "", copy: "", archetype: "product-hero", mediaKey: `v4-swipe/ads/${id}.jpg`, mediaStatus: "stored", sourceMediaUrl: "https://example.com/ad.jpg" });
@@ -234,7 +235,7 @@ describe("Engine v4: graphic layouts built in code", () => {
 
     // The shortlist: by kind of thought, only what a layout can build, tags on each reference.
     const short = await callTool(studio, "v4_swipe_search", { batchId, thought: "swap", buildable: true, spread: true, limit: 5 });
-    expect(short.value.items.map((item: { id: string }) => item.id)).toEqual([REFS[0]]);
+    expect(short.value.items.map((item: { id: string }) => item.id)).toEqual([REFS[2]]);
     expect(short.value.items[0]).toMatchObject({ structure: "PK", thought: "swap", needs: "pack" });
     expect((await callTool(studio, "v4_swipe_search", { batchId, thought: "swap" })).value.total).toBe(2);
 
@@ -242,7 +243,7 @@ describe("Engine v4: graphic layouts built in code", () => {
     expect(await callTool(studio, "ideas_save", { ...rules, batchId, ideas: remakes(() => REFS[0]!).map(({ remake: _r, ...idea }) => idea) })).toMatchObject({ ok: false, error: expect.stringMatching(/missing remake/) });
     expect((await callTool(studio, "ideas_save", { ...rules, batchId, ideas: remakes(() => REFS[0]!) })).ok).toBe(true);
     expect(await choose()).toMatchObject({ ok: false, error: expect.stringMatching(/different structure/) });
-    const saved = await callTool(studio, "ideas_save", { ...rules, batchId, ideas: remakes((stage) => REFS[STAGES.indexOf(stage)]!) });
+    const saved = await callTool(studio, "ideas_save", { ...rules, batchId, ideas: remakes((stage) => REFS[STAGES.indexOf(stage)]!).map((idea) => (idea.swipeRefId === REFS[0] ? { ...idea, shows: [] } : idea)) });
     expect(saved.ok ? "" : saved.error).toBe("");
     expect((await choose()).ok).toBe(true);
     const ideas = (await callTool(studio, "batch_get", { batchId })).value.ideas as { id: string; stage: (typeof STAGES)[number] }[];
@@ -271,7 +272,10 @@ describe("Engine v4: graphic layouts built in code", () => {
     expect(first.input).toMatchObject({ composition: { parts: [{ kind: "pack", turn: 8, cut: true, photo: 0 }, { kind: "price", price: "S$49" }] }, size: [1024, 1280], products: [{ photoKey: "brands/kaya/pack-1.png" }] });
     expect(first.input).not.toHaveProperty("template");
     // The critic gets the reference and the line on what is kept, to judge each draft beside the winner.
-    for (const idea of ideas.filter((entry) => entry.id !== bof.id)) for (const variant of ["a", "b", "c"]) drafts.push(await made(await layout(idea.id, variant, { composition: { ...composition(4), parts: [composition(4).parts[0]] } })));
+    const alone = ideas.find((idea) => idea.stage === STAGES[0])!;
+    for (const idea of ideas.filter((entry) => entry.id !== bof.id)) for (const variant of ["a", "b", "c"]) drafts.push(await made(await layout(idea.id, variant, { composition: { ...composition(4), parts: [idea.id === alone.id ? { kind: "text", text: "One sachet every morning.", at: [0.08, 0.5, 0.7, 0.6], size: 0.03 } : composition(4).parts[0]] } })));
+    const wordsOnly = studio.pixels.events.filter((event) => event.tool === "layout_build").find((event) => (event.input.composition as { parts: { kind: string }[] }).parts[0]?.kind === "text")!;
+    expect(wordsOnly.input.products).toEqual([]);
     for (const imageId of drafts) await look(imageId);
     for (const imageId of drafts) await worded(imageId);
     const packet = await callTool(studio, "critic_open", { batchId, step: "drafts", freshHelper: true });
