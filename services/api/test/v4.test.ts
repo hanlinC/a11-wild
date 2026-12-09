@@ -169,7 +169,7 @@ describe("Engine v4 (Winning-Format Adaptation) & isolated v4 swipe library", ()
     });
     expect(refusedMissingMeta.ok).toBe(false);
     expect(refusedMissingMeta.error).toContain("swipeRefId");
-    expect(refusedMissingMeta.error).toContain("formatArchetype");
+    expect(refusedMissingMeta.error).toContain("remake");
 
     // Refuses unknown swipeRefId
     const refusedUnknownRef = await callTool(studio, "ideas_save", {

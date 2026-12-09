@@ -225,9 +225,10 @@ export class CriticService {
       chosen.push(idea);
     }
     // Owner, 06-12-2026: every v4 draft of a batch was one layout. Each ad of a v4 batch adapts a different winning format.
-    const formats = chosen.map((idea) => idea.formatArchetype);
+    // A remake has no fixed format: its structure is its reference's, so two ads of a batch never remake one reference.
+    const formats = chosen.map((idea) => idea.formatArchetype ?? idea.swipeRefId);
     if (batch.kind === "v4" && new Set(formats).size < formats.length) {
-      throw new Refusal(`Each ad of a winning-format batch has a different format. You chose ${chosen.map((idea) => `${idea.id} (${idea.formatArchetype})`).join(", ")}. Choose again, or refuse a stage whose only good ideas repeat a format.`);
+      throw new Refusal(`Each ad of a winning-format batch has a different structure. You chose ${chosen.map((idea) => `${idea.id} (${idea.formatArchetype ?? idea.swipeRefId})`).join(", ")}. Choose again, or refuse a stage whose only good ideas repeat a format or a reference.`);
     }
     if (!(await critic.use(batchId, ticket))) throw new Refusal(BAD_TICKET);
     const saved = await critic.saveStages(batchId, picks);

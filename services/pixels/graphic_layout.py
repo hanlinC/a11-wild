@@ -101,7 +101,7 @@ class Plate:
         self.draw = ImageDraw.Draw(self.im)
         self.parts = []  # (name, box in px, the part it stands on or None, bleed, group)
         self.group = None  # parts of one group (a price and the price before it) need no gap between them, only no overlap
-        self.template = spec["template"]
+        self.template = spec.get("template") or "remake"
         # The colour for anything that stands on the accent: the background colour or the ink, whichever reads better there.
         self.on = self.best(self.accent, self.bg, self.ink)
         # The accent as a colour of text on the background, when it reads there; the ink when it does not (a yellow on white).
@@ -517,6 +517,262 @@ def social_proof(p, v, pieces, items):
         p.text("quote", (0.1, y, 0.9, 0.635), said, p.ink, 0.04, 0.022, lines=4, align="center")
         p.text("by", (0.1, 0.645, 0.9, 0.68), by, p.ink, 0.024, lines=1, heavy=True, align="center")
         p.products("product", (0.34, 0.72, 0.66, 0.95), pieces)
+
+
+# A remake of one winning ad (owner, 09-12-2026): the agent looks at the reference and writes its structure as parts with places.
+HEAD_GAP = 0.035  # the words of the ad stay this far (x the picture height) from a pack: the headline is well clear of the product
+CUT_INSIDE = 0.6  # a pack cut by the picture edge keeps this share of itself in the picture, so it is still the product
+LEAST_TEXT = 0.018  # the least size of any printed text, x the picture height
+FINAL_HEIGHT = 1920
+MOST_UPSCALE = 3.0  # a cutout drawn larger than this many times its photo (at the final's size) is soft
+PART_KINDS = ("pack", "text", "price", "stars", "panel", "circle", "repeat")
+ROLES = ("bg", "ink", "accent", "white", "on")
+
+
+def place_of(value, name, bleed=False):
+    if not isinstance(value, (list, tuple)) or len(value) != 4 or any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in value):
+        sys.exit(f"{name} needs at: x0, y0, x1, y1 as shares of the picture")
+    x0, y0, x1, y1 = (float(v) for v in value)
+    low, high = (-0.5, 1.5) if bleed else (0.0, 1.0)
+    if not (low <= x0 < x1 <= high and low <= y0 < y1 <= high):
+        sys.exit(f"{name} has no room: at is x0, y0, x1, y1 from 0 to 1, with x0 under x1 and y0 under y1")
+    return (x0, y0, x1, y1)
+
+
+def number_of(part, key, name, low, high, default=None):
+    value = part.get(key, default)
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not low <= value <= high:
+        sys.exit(f"{name} needs {key}: a number from {low} to {high}")
+    return float(value)
+
+
+class Remake:
+    """One winning ad's own structure, drawn with the brand's real pack, colours, fonts and saved facts."""
+
+    def __init__(self, plate, pieces):
+        self.p, self.pieces = plate, pieces
+        self.panels = []  # (name, box in px)
+        self.packs = []  # (name, mask at a quarter of the plate, group, cut)
+        self.grounds = []  # the boxes of ground words: no text stands on them
+        self.k = 4
+
+    def colour(self, role, name, fill=None):
+        p = self.p
+        if role not in ROLES:
+            sys.exit(f"{name} needs colour: one of {', '.join(ROLES)}. A remake is set in the brand's own colours, named by role")
+        if role == "on":
+            return p.best(fill if fill is not None else p.bg, p.bg, p.ink, (255, 255, 255))
+        return {"bg": p.bg, "ink": p.ink, "accent": p.accent, "white": (255, 255, 255)}[role]
+
+    def parent(self, box):
+        """The smallest panel a part stands inside, or none. A part that crosses a panel's edge is refused."""
+        found = None
+        for name, panel in self.panels:
+            inside = box[0] >= panel[0] and box[1] >= panel[1] and box[2] <= panel[2] and box[3] <= panel[3]
+            apart = box[2] <= panel[0] or box[0] >= panel[2] or box[3] <= panel[1] or box[1] >= panel[3]
+            if not inside and not apart:
+                sys.exit(f"a part crosses the edge of the {name}: place it on the panel or clear of it")
+            if inside and (found is None or (panel[2] - panel[0]) * (panel[3] - panel[1]) < found[1]):
+                found = (name, (panel[2] - panel[0]) * (panel[3] - panel[1]))
+        return found[0] if found else None
+
+    def fill_under(self, box):
+        return self.p.ground(box)
+
+    def pack(self, name, part):
+        p = self.p
+        index = part.get("photo", 0)
+        if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(self.pieces):
+            sys.exit(f"{name} needs photo: the place of a photo in products, from 0")
+        piece = self.pieces[index]
+        cx, base = number_of(part, "cx", name, -0.3, 1.3), number_of(part, "base", name, 0.1, 1.4)
+        height, turn = number_of(part, "height", name, 0.08, 1.2), number_of(part, "turn", name, -45, 45, 0)
+        cut = part.get("cut") is True
+        scale = height * p.H / piece.height
+        grown = height * FINAL_HEIGHT / piece.height  # the same answer for a draft and for its final
+        if grown > MOST_UPSCALE:
+            sys.exit(f"{name} is too large for its photo: the cutout would be drawn {grown:.1f} times its size in the final and look soft. Make it smaller, or save a larger photo of the product")
+        sized = piece.resize((max(1, round(piece.width * scale)), max(1, round(piece.height * scale))), Image.Resampling.LANCZOS)
+        if turn:
+            sized = sized.rotate(turn, expand=True, resample=Image.Resampling.BICUBIC)
+        box = sized.getchannel("A").getbbox()
+        sized = sized.crop(box)
+        left, top = round(cx * p.W - sized.width / 2), round(base * p.H - sized.height)
+        alpha = sized.getchannel("A")
+        layer = Image.new("L", (p.W, p.H), 0)
+        layer.paste(alpha, (left, top))
+        inside = float(np.asarray(layer, dtype=np.float32).sum()) / max(1.0, float(np.asarray(alpha, dtype=np.float32).sum()))
+        mx, my = MARGIN * p.W, MARGIN * p.H
+        crosses = left < mx - 1 or top < my - 1 or left + sized.width > p.W - mx + 1 or top + sized.height > p.H - my + 1
+        if crosses and not cut:
+            sys.exit(f"{name} crosses the margin. Move it in, make it smaller, or say cut: true when the reference lets the picture edge cut its pack")
+        if cut and inside < CUT_INSIDE:
+            sys.exit(f"{name} keeps {100 * inside:.0f}% of the pack in the picture, under {100 * CUT_INSIDE:.0f}%: a pack cut by the edge must still be the product")
+        ground = p.ground((max(0, left), max(0, top), min(p.W, left + sized.width), min(p.H, top + sized.height)))
+        deep = sum(ground) / 765 < 0.35
+        shadow = part.get("shadow", "lay" if turn or cut else "floor")
+        if shadow not in ("floor", "lay", "none"):
+            sys.exit(f"{name}: shadow is floor (the pack stands), lay (the pack lies on the ground colour) or none")
+        if shadow == "lay":
+            # the pack lies on the colour, lit from the upper left: one soft shadow of its own shape, a little down and right
+            cast = Image.new("L", (p.W, p.H), 0)
+            cast.paste(alpha.point(lambda v: int(v * (0.6 if deep else 0.38))), (left + round(0.012 * p.W), top + round(0.014 * p.H)))
+            p.im.paste((0, 0, 0), (0, 0), cast.filter(ImageFilter.GaussianBlur(0.012 * p.H)))
+        elif shadow == "floor":
+            y1 = top + sized.height
+            dark = (0, 0, 0) if deep else mix(ground, (0, 0, 0), 0.55)
+            mark = Image.new("L", (p.W, p.H), 0)
+            ImageDraw.Draw(mark).ellipse((left + sized.width * 0.04, y1 - sized.width * 0.035, left + sized.width * 0.96, y1 + sized.width * 0.035), fill=220 if deep else 150)
+            if deep:
+                pool = Image.new("L", (p.W, p.H), 0)
+                ImageDraw.Draw(pool).ellipse((left - sized.width * 0.12, y1 - sized.width * 0.14, left + sized.width * 1.12, y1 + sized.width * 0.14), fill=70)
+                p.im.paste(Image.new("RGB", p.im.size, mix(ground, (255, 255, 255), 0.5)), (0, 0), pool.filter(ImageFilter.GaussianBlur(0.03 * p.H)))
+            soft = mark.filter(ImageFilter.GaussianBlur(0.012 * p.H))
+            tight = mark.filter(ImageFilter.GaussianBlur(0.003 * p.H)).point(lambda v: v * (0.95 if deep else 0.6))
+            p.im.paste(Image.new("RGB", p.im.size, dark), (0, 0), Image.fromarray(np.maximum(np.asarray(soft), np.asarray(tight))))
+        p.im.paste(sized, (left, top), sized)
+        p.draw = ImageDraw.Draw(p.im)
+        small = np.asarray(layer.resize((p.W // self.k, p.H // self.k), Image.Resampling.BILINEAR)) > 100
+        group = part.get("group")
+        self.packs.append((name, small, group if isinstance(group, str) and group else None, cut))
+
+    def repeat(self, name, part):
+        """One phrase set again and again down a place, each line fainter: type as the ground of the picture."""
+        p = self.p
+        at = place_of(part.get("at"), name)
+        text = need(part, "text", 28, "the phrase to repeat")
+        rows = int(number_of(part, "rows", name, 3, 8, 5))
+        colour = self.colour(part.get("colour", "ink"), name)
+        x0, y0, x1, y1 = p.px(at)
+        step = (y1 - y0) / rows
+        size = step * 0.86
+        while size > 0.03 * p.H:
+            font = headline.load_font(p.font, size, p.wght)
+            if p.draw.textlength(text.upper(), font=font) <= x1 - x0:
+                break
+            size *= 0.96
+        else:
+            sys.exit(f"\"{text}\" does not fit {name} at a size that reads as a ground: write it shorter or use fewer rows")
+        ground = p.ground((x0, y0, x1, y1))
+        if abs(headline.apca_lc(colour, ground)) < MIN_LC:
+            sys.exit(f"{name} is hard to read on its ground: choose another colour role")
+        align = part.get("align", "center")
+        anchor, x = {"left": ("la", x0), "center": ("ma", (x0 + x1) / 2)}.get(align, ("ma", (x0 + x1) / 2))
+        for i in range(rows):
+            fade = 0.0 if i == 0 else min(0.86, 0.3 + 0.56 * i / max(1, rows - 1))
+            p.draw.text((x, y0 + i * step), text.upper(), font=font, fill=mix(colour, ground, fade), anchor=anchor)
+        self.grounds.append((name, (x0, y0, x1, y1)))
+
+    def draw(self, name, part):
+        p = self.p
+        kind = part.get("kind")
+        if kind == "pack":
+            return self.pack(name, part)
+        if kind == "repeat":
+            return self.repeat(name, part)
+        if kind in ("panel", "circle"):
+            at = place_of(part.get("at"), name, bleed=True)
+            box = p.px(at)
+            fill = self.colour(part.get("colour", "accent"), name)
+            if kind == "circle":
+                side = min(box[2] - box[0], box[3] - box[1])
+                box = (box[0], box[1], box[0] + side, box[1] + side)
+                p.draw.ellipse(box, fill=fill)
+            else:
+                p.draw.rounded_rectangle(box, radius=round(number_of(part, "radius", name, 0, 0.08, 0.02) * p.H), fill=fill)
+            self.panels.append((name, box))
+            return None
+        at = place_of(part.get("at"), name)
+        box = p.px(at)
+        parent = self.parent(box)
+        under = self.fill_under(box)
+        colour = self.colour(part.get("colour", "on" if parent else "ink"), name, under)
+        if kind == "text":
+            size = number_of(part, "size", name, LEAST_TEXT, 0.4)
+            align = part.get("align", "left")
+            if align not in ("left", "center", "right"):
+                sys.exit(f"{name}: align is left, center or right")
+            p.text(name, at, need(part, "text", 90, "the words to print, from a saved fact"), colour, size, max(LEAST_TEXT, size * 0.75), lines=int(number_of(part, "lines", name, 1, 4, 2)), align=align,
+                   valign=part.get("valign") if part.get("valign") in ("top", "center", "bottom") else "top", heavy=part.get("heavy") is True, parent=parent, caps=part.get("caps") is True)
+        elif kind == "price":
+            price_block(p, at, {"price": part.get("price"), **({"was": part["was"]} if part.get("was") else {})}, colour, p.quiet(colour, under, 0.3), "center" if part.get("align") == "center" else "left", parent=parent)
+        elif kind == "stars":
+            p.stars(name, at, number_of(part, "rating", name, 0, 5), colour, parent=parent, align="center" if part.get("align") == "center" else "left")
+        return None
+
+    def check(self, words):
+        """The gates a remake adds to the plate's own: the words clear of every pack, packs clear of each other unless they are one stack."""
+        import cv2
+        p, k = self.p, self.k
+        for name, box, _, _, _ in p.parts:
+            for ground, area in self.grounds:
+                if not (box[2] <= area[0] or box[0] >= area[2] or box[3] <= area[1] or box[1] >= area[3]):
+                    sys.exit(f"the {name} stands on the {ground}: words set as ground leave the place of every other text free")
+
+        def grown(mask, gap):
+            r = max(1, round(gap * p.H / k))
+            return cv2.dilate(mask.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))) > 0
+
+        for pack, mask, _, _ in self.packs:
+            near, far = grown(mask, GAP), grown(mask, HEAD_GAP)
+            for name, box, _, _, _ in p.parts:
+                x0, y0, x1, y1 = (max(0, int(v // k)) for v in box)
+                if (far if name == words else near)[y0:y1 + 1, x0:x1 + 1].any():
+                    gap = HEAD_GAP if name == words else GAP
+                    sys.exit(f"the {name} is closer to the {pack} than {100 * gap:.1f}% of the height{', the clear space the headline keeps from the product' if name == words else ''}: move one of them")
+        for i, (a, mask_a, group_a, _) in enumerate(self.packs):
+            for b, mask_b, group_b, _ in self.packs[i + 1:]:
+                if group_a is not None and group_a == group_b:
+                    continue
+                if (grown(mask_a, GAP * 0.6) & mask_b).any():
+                    sys.exit(f"the {a} and the {b} touch or nearly touch. Leave a small clear gap between them, or give both the same group when the reference stacks its packs as one")
+
+
+def compose(spec, out):
+    """Builds the plate of a remake and returns the line the agent reads and where type_set puts the words and the logo."""
+    comp = spec.get("composition")
+    if not isinstance(comp, dict):
+        sys.exit("a remake needs composition: parts, words and logo")
+    parts = comp.get("parts")
+    if not isinstance(parts, list) or not 1 <= len(parts) <= 16 or any(not isinstance(part, dict) or part.get("kind") not in PART_KINDS for part in parts):
+        sys.exit(f"composition.parts is 1 to 16 parts, each with kind: {', '.join(PART_KINDS)}")
+    if not any(part["kind"] in ("pack", "text", "price") for part in parts):
+        sys.exit("a remake shows the real pack, or is made of words: give one part of kind pack, text or price or more")
+    words, logo = comp.get("words"), comp.get("logo")
+    if not isinstance(words, dict) or not isinstance(logo, dict):
+        sys.exit("composition needs words (at, align) and logo (x, top, width): the places type_set fills")
+    plate = Plate(spec)
+    products = spec.get("products") or []
+    pieces = [cut_piece(product["photo"], product["alpha"], product["box"]) for product in products]
+    remake = Remake(plate, pieces)
+    counts = {}
+    for part in parts:
+        counts[part["kind"]] = counts.get(part["kind"], 0) + 1
+        remake.draw(f"{part['kind']} {counts[part['kind']]}", part)
+    area = place_of(words.get("at"), "words")
+    align = words.get("align", "left")
+    if align not in ("left", "center"):
+        sys.exit("words: align is left or center")
+    box = plate.px(area)
+    parent = remake.parent(box)
+    colour = remake.colour(words.get("colour", "on" if parent else "ink"), "words", plate.ground(box))
+    if abs(headline.apca_lc(colour, plate.ground(box))) < MIN_LC:
+        sys.exit("the place of the words has too little contrast with the colour of the words: choose another colour role or another place")
+    if (area[3] - area[1]) < 0.12 or (area[2] - area[0]) < 0.3:
+        sys.exit("the place of the words is too small for a headline a phone can read: give it 30% of the width and 12% of the height or more")
+    plate.part("place of the words", box, parent)
+    width, height = number_of(logo, "width", "logo", 0.12, 0.5, LOGO_WIDTH), number_of(logo, "height", "logo", 0.03, 0.14, LOGO[1])
+    left, top = number_of(logo, "x", "logo", 0, 1 - 0.12), number_of(logo, "top", "logo", 0, 0.95)
+    logo_box = plate.px((left, top, left + width, top + height))
+    plate.part("place of the logo", logo_box, remake.parent(logo_box))
+    remake.check("place of the words")
+    plate.save(out)
+    hexed = "%02X%02X%02X" % colour
+    place = {"area": list(area), "align": align, "colour": hexed, "logoTop": top, "logoWidth": width, "logoHeight": height, "logoX": left}
+    line = (f"{out}: a remake at {plate.w} x {plate.h}, {len(parts)} parts. Set the words with type_set in area {area[0]},{area[1]},{area[2]},{area[3]}, align {align}, colour {hexed}; "
+            f"the logo at logoTop {top}, logoWidth {width}, logoX {left}")
+    print(line)
+    return line, place
 
 
 def words_place(template, variant, ink):

@@ -3,8 +3,8 @@
 Durable state tracker for `a11-wild`. Any agent resuming after a context wipe should read this file together with `AGENTS.md` and the active plan before taking action.
 
 **Last updated:** 09-12-2026 SGT
-**Active branch:** none (all merged)
-**Active plan:** `docs/plans/2026-12-06-0730-feat-craft-gates-and-graphic-native-engine-v4-plan.md` (done)
+**Active branch:** `feat/v4-reference-remake`
+**Active plan:** `docs/plans/2026-12-09-1600-feat-v4-reference-remake-plan.md` (built: tags on all 544 references, shortlist by kind of thought, remake by composition, reference beside the drafts on the board and for the critic; next: fresh v4 batches for the two outreach brands, stopped at the owner's pick)
 **Live deployed baseline:** `main` (`PR #88`, `PR #89` and `PR #90` merged and deployed, `rulesVersion: 2026-12-09.1`, deploy probes passed)
 
 ---

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BATCH_KINDS, type Batch, FUNNEL_STAGES, V4_FORMAT_ARCHETYPES, V4_LAYOUT_FORMATS } from "@a11-wild/shared";
+import { BATCH_KINDS, type Batch, FUNNEL_STAGES, V4_FORMAT_ARCHETYPES, V4_LAYOUT_FORMATS, V4_SWIPE_NEEDS } from "@a11-wild/shared";
 import type { DoneGate } from "../../batch/done.js";
 import type { BatchReads } from "../../batch/reads.js";
 import { hasWords, requireMove, stepAfter } from "../../batch/state.js";
@@ -12,7 +12,7 @@ import type { FactStore } from "../../facts/store.js";
 import { BURST_MAX, BURST_MIN, burstFaults, copyWarnings, ELEMENTS_MAX, HEADLINE_WORDS_MAX, ideaFaults, IDEAS_PER_BATCH, PER_STAGE_MIN, photoNames, SUBLINE_WORDS_MAX, WORDS_MAX } from "../../ideas/checks.js";
 import type { TruthStore } from "../../truth/store.js";
 import type { OutreachDesk } from "../../outreach/desk.js";
-import type { V4SwipeLibrary } from "../../taste/v4-swipe.js";
+import { v4Buildable, type V4SwipeLibrary } from "../../taste/v4-swipe.js";
 import { defineTool, Refusal, type ToolDefinition } from "../registry.js";
 
 export interface BatchToolDeps {
@@ -203,7 +203,8 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
               footnote: line(160).optional().describe("v2/v4: the source line of a claim from a study, set small at the bottom."),
               shows: z.array(line(20)).max(8).optional().describe('The real photo of each brand item and prop in the picture: "pack-1", "food-2", "prop-1". An ad with words must name them; a v1 idea may.'),
               swipeRefId: id.optional().describe("v4: required ID of the isolated V4_SWIPE reference ad whose visual structure this idea adapts."),
-              formatArchetype: z.enum(V4_FORMAT_ARCHETYPES).optional().describe("v4: required winning-format archetype adapted from swipeRefId."),
+              formatArchetype: z.enum(V4_FORMAT_ARCHETYPES).optional().describe("v4, the older way only: one of the seven fixed layouts. Leave it out for a remake of the reference's own structure."),
+              remake: z.string().trim().min(20).max(300).optional().describe("v4 remake: in one line, the structure of the reference this idea keeps (what is large, where the pack is, what the edge cuts) and how this brand's facts fill it."),
             }),
           )
           .max(BURST_MAX),
@@ -220,7 +221,7 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
           throw new Refusal(`Read the owner's taste for this batch first. Not read yet: ${unread.join(", ")}. Call each with batchId "${batchId}".`);
         }
         const worded = hasWords(batch.kind);
-        const clean = ideas.map(({ references, stage, headline, subline, altHeadline, claims, footnote, shows, swipeRefId, formatArchetype, ...idea }) => ({
+        const clean = ideas.map(({ references, stage, headline, subline, altHeadline, claims, footnote, shows, swipeRefId, formatArchetype, remake, ...idea }) => ({
           ...idea,
           references: references.map(({ url, ...ref }) => ({ ...ref, ...(url ? { url } : {}) })),
           ...(worded
@@ -229,13 +230,20 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
           // Real photos first holds for every kind: what an idea says it shows is kept, and checked again before each draft.
           ...(shows ? { shows } : {}),
           ...(batch.kind === "v4"
-            ? { ...(swipeRefId ? { swipeRefId } : {}), ...(formatArchetype ? { formatArchetype } : {}) }
+            ? { ...(swipeRefId ? { swipeRefId } : {}), ...(formatArchetype ? { formatArchetype } : {}), ...(remake ? { remake } : {}) }
             : {}),
         }));
         const product = await brands.product(batch.productId);
         const names = photoNames(product.photos);
+        // A v4 idea that remakes a reference made of words alone shows no photo.
+        const wordsAlone = new Set<number>();
+        if (batch.kind === "v4") {
+          for (const [index, entry] of clean.entries()) {
+            if (!entry.formatArchetype && entry.swipeRefId && (entry.shows ?? []).length === 0 && (await v4Swipe.get(entry.swipeRefId))?.needs === "none") wordsAlone.add(index);
+          }
+        }
         const faults = worded
-          ? burstFaults(clean, await facts.list(product.id), names)
+          ? burstFaults(clean, await facts.list(product.id), names, wordsAlone)
           : [
               ...ideaFaults(clean),
               ...clean.flatMap((entry, index) => {
@@ -250,8 +258,14 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
             const label = `Idea ${index + 1} ("${entry.title}")`;
             if (!entry.swipeRefId) faults.push(`${label} is missing swipeRefId: every Engine v4 idea must reference a winning ad from v4_swipe_search.`);
             else if (!foundRefs.get(entry.swipeRefId)) faults.push(`${label} names swipeRefId "${entry.swipeRefId}", which is not in the isolated v4 swipe library.`);
-            if (!entry.formatArchetype) faults.push(`${label} is missing formatArchetype: name the winning-format archetype adapted from swipeRefId.`);
-            else if (!(V4_LAYOUT_FORMATS as readonly string[]).includes(entry.formatArchetype)) {
+            const ref = entry.swipeRefId ? foundRefs.get(entry.swipeRefId) : undefined;
+            if (!entry.formatArchetype) {
+              // A remake: the idea keeps the structure of its own reference, so the studio must be able to build that structure honestly.
+              if (!entry.remake) faults.push(`${label} is missing remake: say in one line which structure of ${entry.swipeRefId ?? "its reference"} it keeps and how the brand's facts fill it.`);
+              if (ref && !v4Buildable(ref)) {
+                faults.push(`${label} remakes ${ref.id}, which needs ${ref.needs ? V4_SWIPE_NEEDS[ref.needs] : "a picture the studio has not looked at"}. The studio builds a v4 ad in code from the real pack photo and invents no photograph. Choose a reference from v4_swipe_search with buildable true.`);
+              }
+            } else if (!(V4_LAYOUT_FORMATS as readonly string[]).includes(entry.formatArchetype)) {
               faults.push(`${label} has the format ${entry.formatArchetype}, which needs a real photograph of a person or of a result. The studio builds a v4 ad in code and invents no photograph. The formats it builds: ${V4_LAYOUT_FORMATS.join(", ")}.`);
             }
           }

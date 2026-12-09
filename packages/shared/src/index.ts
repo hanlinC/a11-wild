@@ -277,6 +277,52 @@ export type V4LayoutFormat = (typeof V4_LAYOUT_FORMATS)[number];
 export const V4_LAYOUT_VARIANTS = ["a", "b", "c"] as const;
 export type V4LayoutVariant = (typeof V4_LAYOUT_VARIANTS)[number];
 
+/** What a winning ad of the v4 swipe library is made of. An agent looked at each picture once and set it (owner, 09-12-2026). */
+export const V4_SWIPE_STRUCTURES = {
+  PH: "a photograph with words on it or on a panel",
+  PP: "a plain product photo with no words",
+  PK: "the pack as the picture: tilted, large, repeated or cut by the edge, with a headline",
+  PRICE: "a price or an offer as the largest part",
+  KIT: "a kit or a group of products, laid out",
+  SEAL: "the pack with a seal or a badge",
+  GRID: "a grid of cells",
+  EQ: "an equation of two things",
+  LIST: "a list or the steps of how to use it",
+  REV: "a review or a rating as the largest part",
+  SP: "a scene from a buyer's life",
+  TX: "words alone, or nearly",
+  UGC: "a picture as a buyer would post it",
+  CMP: "a comparison of two columns",
+  RPT: "one phrase or one pack repeated as the ground",
+} as const;
+export type V4SwipeStructure = keyof typeof V4_SWIPE_STRUCTURES;
+/** The kind of thought the words of a winning ad carry. A new ad looks for references that carry its own kind. */
+export const V4_SWIPE_THOUGHTS = {
+  launch: "something is new",
+  offer: "a price, a saving or a term of sale",
+  proof: "a number, a rating or an expert that makes it believable",
+  problem: "a trouble the buyer knows",
+  identity: "who the buyer is, or wants to be",
+  question: "a question the buyer answers in his head",
+  how: "how it works or how to use it",
+  swap: "this in place of the old habit",
+  social: "a moment with other people",
+  none: "no words carry a thought",
+} as const;
+export type V4SwipeThought = keyof typeof V4_SWIPE_THOUGHTS;
+/** What a remake of the ad needs beside words and colour. The studio builds in code: it has real photos of the product only. */
+export const V4_SWIPE_NEEDS = {
+  pack: "the real pack photo only",
+  none: "no picture",
+  prop: "a real photo of one object beside the pack",
+  scene: "a real photo of a room or a place",
+  hands: "a real photo of hands on the product",
+  person: "a real photo of a person",
+} as const;
+export type V4SwipeNeeds = keyof typeof V4_SWIPE_NEEDS;
+/** The needs a v4 layout can meet honestly: a real pack cutout, or nothing. A prop, a room, hands or a person need a real photograph. */
+export const V4_SWIPE_BUILDABLE: readonly V4SwipeNeeds[] = ["pack", "none"];
+
 /** One static ad in Engine v4's isolated winning-format swipe library (stored under pk = V4_SWIPE, S3 prefix v4-swipe/). */
 export interface V4SwipeItem {
   id: string;
@@ -296,6 +342,10 @@ export interface V4SwipeItem {
   sourceMediaUrl: string;
   sourceLogoUrl?: string;
   importedAt: string;
+  /** Set from the tagging pass when the reference is read; not stored. */
+  structure?: V4SwipeStructure;
+  thought?: V4SwipeThought;
+  needs?: V4SwipeNeeds;
 }
 
 export const FUNNEL_STAGES = ["tof", "mof", "bof"] as const;
@@ -398,6 +448,8 @@ export interface Idea {
   swipeRefId?: string;
   /** Engine v4 only: the winning-format archetype adapted from the reference. */
   formatArchetype?: V4FormatArchetype;
+  /** v4 remake: in one line, the structure of the reference this idea keeps and how the brand's facts fill it. */
+  remake?: string;
 }
 
 export const INSIGHT_BASES = ["evidence", "interpretation", "hypothesis"] as const;
@@ -1097,6 +1149,8 @@ export interface Board {
   truthSheet: TruthSheet | null;
   ideas: {
     idea: Idea;
+    /** v4 remake: the winning ad this idea remakes, shown beside its drafts. Its structure is kept; nothing of its brand is. */
+    reference?: { id: string; brand: string; viewUrl: string };
     /** The words the owner approved for this idea (an ad with words). */
     copy?: ApprovedCopy;
     drafts: BoardDraft[];
@@ -1551,6 +1605,8 @@ export interface OutreachCandidate {
   viewUrl: string;
   /** Why this draft cannot be picked yet: it has no words, or he refused its full-size version. Never a check. */
   blocked?: string;
+  /** The winning ad the idea of this draft remakes (Engine v4). Shown beside the drafts; never a pick. */
+  reference?: { id: string; brand: string; viewUrl: string };
   /** What the checks found in this draft, in plain words: it blocks nothing, and the owner reads it before he picks. */
   warning?: string;
   /** The same, one line for each thing the checks found, so a page can count them and list them. */

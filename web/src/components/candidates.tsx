@@ -119,7 +119,17 @@ export function Candidates({ id, brand, candidates, done }: { id: string; brand:
               <h3 className="text-body font-medium">{plainHeadline(first.headline ?? first.title)}</h3>
               {first.subline ? <p className="text-body text-muted-foreground">{first.subline}</p> : null}
             </div>
-            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">{drafts.map(draftCard)}</ul>
+            <ul className={`grid grid-cols-2 gap-4 ${first.reference ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+              {first.reference ? (
+                <li className="grid min-w-0 content-start gap-2">
+                  <a href={first.reference.viewUrl} target="_blank" rel="noreferrer" title="Look at it large">
+                    <img src={first.reference.viewUrl} alt={`The winning ad of ${first.reference.brand} that this idea remakes`} className="aspect-[4/5] w-full rounded-lg border border-border bg-muted object-cover" />
+                  </a>
+                  <p className="text-caption text-muted-foreground">The winning ad ({first.reference.brand}). Its structure is kept, nothing else.</p>
+                </li>
+              ) : null}
+              {drafts.map(draftCard)}
+            </ul>
             {asked && asked.ideaId === first.ideaId
               ? ask(
                   "words",

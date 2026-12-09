@@ -105,7 +105,7 @@ export function ideaFaults(ideas: IdeaInput[]): string[] {
 }
 
 /** The countable facts of one idea with words: its elements, its words against the facts it names, and its real photos. */
-function wordedFaults(name: string, idea: IdeaInput, byId: Map<string, Fact>, photoNames: string[]): string[] {
+function wordedFaults(name: string, idea: IdeaInput, byId: Map<string, Fact>, photoNames: string[], wordsAlone = false): string[] {
   const faults = sharedFaults(name, idea);
   if (!idea.stage || !idea.headline || !idea.subline) return [...faults, `${name} needs a stage, a headline and a subline.`];
   const unknown = (idea.claims ?? []).filter((claim) => !byId.has(claim.factId)).map((claim) => claim.factId);
@@ -113,7 +113,7 @@ function wordedFaults(name: string, idea: IdeaInput, byId: Map<string, Fact>, ph
   const proof = (idea.claims ?? []).flatMap((claim) => byId.get(claim.factId) ?? []);
   const { length, truth } = wordFaults({ headline: idea.headline, subline: idea.subline, stage: idea.stage, ...(idea.footnote ? { footnote: idea.footnote } : {}) }, proof);
   for (const fault of [...length, ...truth]) faults.push(`${name}: ${fault}.`);
-  if (!idea.shows || idea.shows.length === 0) faults.push(`${name} names no real photo in shows. Name the photo of each brand item and prop the picture shows.`);
+  if (!wordsAlone && (!idea.shows || idea.shows.length === 0)) faults.push(`${name} names no real photo in shows. Name the photo of each brand item and prop the picture shows.`);
   const missing = (idea.shows ?? []).filter((photo) => !photoNames.includes(photo));
   if (missing.length > 0) faults.push(`${name} shows ${missing.join(", ")}, and this product has no such photo. Its photos: ${photoNames.join(", ") || "none"}.`);
   return faults;
@@ -174,7 +174,8 @@ export function copyWarnings(ideas: readonly IdeaInput[], photoNames: readonly s
 }
 
 /** The countable facts of a burst of ideas with words: its size, its spread over the funnel, and each idea's words. */
-export function burstFaults(ideas: IdeaInput[], facts: Fact[], photoNames: string[]): string[] {
+/** `wordsAlone` holds the ideas (by place) that remake a reference made of words alone: they show no photo. */
+export function burstFaults(ideas: IdeaInput[], facts: Fact[], photoNames: string[], wordsAlone: ReadonlySet<number> = new Set()): string[] {
   const faults: string[] = [];
   if (ideas.length < BURST_MIN || ideas.length > BURST_MAX) faults.push(`A burst holds ${BURST_MIN} to ${BURST_MAX} ideas. This call has ${ideas.length}.`);
   for (const stage of FUNNEL_STAGES) {
@@ -185,7 +186,7 @@ export function burstFaults(ideas: IdeaInput[], facts: Fact[], photoNames: strin
   const hasPackPhoto = photoNames.some((photo) => photo.startsWith("pack-"));
   for (const [index, idea] of ideas.entries()) {
     const name = `Idea ${index + 1} ("${idea.title}")`;
-    faults.push(...wordedFaults(name, idea, byId, photoNames));
+    faults.push(...wordedFaults(name, idea, byId, photoNames, wordsAlone.has(index)));
     if (hasPackPhoto && (idea.shows ?? []).length > 0 && !(idea.shows ?? []).some((photo) => photo.startsWith("pack-"))) {
       faults.push(`${name} shows no pack photo of the saved product (${(idea.shows ?? []).join(", ")}). Every v2 ad for a packaged product must hero at least one saved pack photo, never a prop or partner item alone.`);
     }

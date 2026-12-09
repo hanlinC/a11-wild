@@ -92,7 +92,7 @@ export class OutreachPicks {
     if (!batch) return undefined;
     const board = await this.deps.board.board(batch.id);
     const refused = refusedDrafts(file, batch.id);
-    const drafts: OutreachCandidate[] = board.ideas.flatMap(({ idea, copy, drafts: made }) =>
+    const drafts: OutreachCandidate[] = board.ideas.flatMap(({ idea, copy, drafts: made, reference }) =>
       made.map((draft) => {
         // A check blocks nothing: only a draft that is not an ad yet, or one whose full-size version he refused, cannot be picked.
         const blocked =
@@ -108,6 +108,7 @@ export class OutreachPicks {
           imageId: draft.image.id,
           viewUrl: draft.words?.viewUrl ?? draft.viewUrl,
           ...(blocked ? { blocked } : {}),
+          ...(reference ? { reference } : {}),
           ...(findings.length > 0 ? { warning: findings.join(" "), findings } : {}),
         };
       }),

@@ -881,7 +881,9 @@ def build_layout(job):
     """The plate of an Engine v4 ad, built in code from real cutouts on a flat brand colour. No image model is called."""
     given = job.input
     products = given.get("products")
-    if not isinstance(products, list) or not 1 <= len(products) <= 3 or any(not isinstance(product, dict) for product in products):
+    if given.get("composition") is not None and not products:
+        products = []
+    if not isinstance(products, list) or not (1 if given.get("composition") is None else 0) <= len(products) <= 3 or any(not isinstance(product, dict) for product in products):
         raise Refused("A layout shows one to three real photos of the product.")
     pieces, fetched = [], {}
     for product in products:
@@ -898,6 +900,16 @@ def build_layout(job):
     size = given.get("size", [1024, 1280])
     numbers(size, 2, "size")
     out = job.out()
+    composition = given.get("composition")
+    if composition is not None:
+        spec = {
+            "size": size, "bg": colour(given.get("bg"), "bg"), "ink": colour(given.get("ink"), "ink"), "accent": colour(given.get("accent"), "accent"),
+            "font": job.font("fontKey"), "subFont": job.font("subFontKey") if given.get("subFontKey") is not None else None,
+            "wght": given.get("weight"), "subWght": given.get("subWeight"), "products": pieces, "composition": composition,
+        }
+        made, _ = run(graphic_layout.compose, spec, out)
+        four_by_five(out, "The layout")
+        return {"line": made[0], "set": made[1]}, out
     spec = {
         "template": given.get("template"), "variant": given.get("variant"), "size": size,
         "bg": colour(given.get("bg"), "bg"), "ink": colour(given.get("ink"), "ink"), "accent": colour(given.get("accent"), "accent"),

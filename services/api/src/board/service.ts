@@ -1,4 +1,5 @@
 import { type ApprovedCopy, type Batch, type BatchImage, type BatchState, type Board, type BoardDraft, type CheckItem, type Direction, FINAL_POINTS, type FinalPoints, type ImageChecks, type ImageKind, type Pick as OwnerPick, type Role } from "@a11-wild/shared";
+import type { V4SwipeLibrary } from "../taste/v4-swipe.js";
 import { hasWords } from "../batch/state.js";
 import type { BatchStore } from "../batch/store.js";
 import type { BrandStore } from "../brand/store.js";
@@ -42,6 +43,8 @@ interface Deps {
   copy: CopyStore;
   points: PointStore;
   directions: DirectionStore;
+  /** The winning ads a v4 idea remakes. */
+  v4Swipe?: Pick<V4SwipeLibrary, "get">;
 }
 
 /** The kinds of picture that repair a draft or a final and then stand for it. */
@@ -187,7 +190,9 @@ export class BoardService implements FinalRule {
           const pick = picked.find((entry) => entry.ideaId === idea.id) ?? null;
           // The critic's rank is shown only after the owner's own choice, so that it cannot lead him.
           const copy = approved.find((entry) => entry.ideaId === idea.id);
-          return { idea, ...(copy ? { copy } : {}), drafts: await shown(drafts.get(idea.id)), pick, rank: pick ? (ranks.get(idea.id) ?? null) : null, finals: await shown(finals.get(idea.id)) };
+          const ref = batch.kind === "v4" && idea.remake && idea.swipeRefId ? await this.deps.v4Swipe?.get(idea.swipeRefId) : undefined;
+          const reference = ref?.mediaKey ? { id: ref.id, brand: ref.brand, viewUrl: await pictures.viewUrl(ref.mediaKey) } : undefined;
+          return { idea, ...(reference ? { reference } : {}), ...(copy ? { copy } : {}), drafts: await shown(drafts.get(idea.id)), pick, rank: pick ? (ranks.get(idea.id) ?? null) : null, finals: await shown(finals.get(idea.id)) };
         }),
       ),
     };
