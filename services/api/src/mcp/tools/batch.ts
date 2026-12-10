@@ -205,6 +205,7 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
               swipeRefId: id.optional().describe("v4: required ID of the isolated V4_SWIPE reference ad whose visual structure this idea adapts."),
               formatArchetype: z.enum(V4_FORMAT_ARCHETYPES).optional().describe("v4, the older way only: one of the seven fixed layouts. Leave it out for a remake of the reference's own structure."),
               remake: z.string().trim().min(20).max(300).optional().describe("v4 remake: in one line, the structure of the reference this idea keeps (what is large, where the pack is, what the edge cuts) and how this brand's facts fill it."),
+              carries: z.string().trim().min(20).max(400).optional().describe("v4 remake: why the reference was made (what its picture shows that proves its words: a range, a set for one price, one taste, one loud news) and what in this ad's picture proves this ad's words in the same way."),
             }),
           )
           .max(BURST_MAX),
@@ -221,7 +222,7 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
           throw new Refusal(`Read the owner's taste for this batch first. Not read yet: ${unread.join(", ")}. Call each with batchId "${batchId}".`);
         }
         const worded = hasWords(batch.kind);
-        const clean = ideas.map(({ references, stage, headline, subline, altHeadline, claims, footnote, shows, swipeRefId, formatArchetype, remake, ...idea }) => ({
+        const clean = ideas.map(({ references, stage, headline, subline, altHeadline, claims, footnote, shows, swipeRefId, formatArchetype, remake, carries, ...idea }) => ({
           ...idea,
           references: references.map(({ url, ...ref }) => ({ ...ref, ...(url ? { url } : {}) })),
           ...(worded
@@ -230,7 +231,7 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
           // Real photos first holds for every kind: what an idea says it shows is kept, and checked again before each draft.
           ...(shows ? { shows } : {}),
           ...(batch.kind === "v4"
-            ? { ...(swipeRefId ? { swipeRefId } : {}), ...(formatArchetype ? { formatArchetype } : {}), ...(remake ? { remake } : {}) }
+            ? { ...(swipeRefId ? { swipeRefId } : {}), ...(formatArchetype ? { formatArchetype } : {}), ...(remake ? { remake } : {}), ...(carries ? { carries } : {}) }
             : {}),
         }));
         const product = await brands.product(batch.productId);
@@ -262,6 +263,7 @@ export function batchTools({ batches, brands, facts, truth, reads, critic, done,
             if (!entry.formatArchetype) {
               // A remake: the idea keeps the structure of its own reference, so the studio must be able to build that structure honestly.
               if (!entry.remake) faults.push(`${label} is missing remake: say in one line which structure of ${entry.swipeRefId ?? "its reference"} it keeps and how the brand's facts fill it.`);
+              if (!entry.carries) faults.push(`${label} is missing carries: say why ${entry.swipeRefId ?? "its reference"} was made (what its picture shows that proves its words) and what in this ad's picture proves this ad's words in the same way. A shape with its reason lost is not a remake.`);
               if (ref && !v4Buildable(ref)) {
                 faults.push(`${label} remakes ${ref.id}, which needs ${ref.needs ? V4_SWIPE_NEEDS[ref.needs] : "a picture the studio has not looked at"}. The studio builds a v4 ad in code from the real pack photo and invents no photograph. Choose a reference from v4_swipe_search with buildable true.`);
               }

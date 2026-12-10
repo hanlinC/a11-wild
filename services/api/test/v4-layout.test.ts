@@ -232,7 +232,7 @@ describe("Engine v4: graphic layouts built in code", () => {
       await studio.services.v4Swipe.put({ id, brand: "Ref", category: "Health & Wellness", rank: 1, launch: "2026-07-07", days: 90, trend: "", hook: "A hook", angle: "", copy: "", archetype: "product-hero", mediaKey: `v4-swipe/ads/${id}.jpg`, mediaStatus: "stored", sourceMediaUrl: "https://example.com/ad.jpg" });
     }
     const remakes = (ref: (stage: (typeof STAGES)[number]) => string) =>
-      burst(() => "").map(({ formatArchetype: _f, ...idea }) => ({ ...idea, swipeRefId: ref(idea.stage), remake: "Heavy stacked headline at the top left, the pack large and turned below it, cut by the right edge." }));
+      burst(() => "").map(({ formatArchetype: _f, ...idea }) => ({ ...idea, swipeRefId: ref(idea.stage), remake: "Heavy stacked headline at the top left, the pack large and turned below it, cut by the right edge.", carries: "The reference shows one product large beside the fruit it tastes of; ours shows one tin with its fruit on the lid." }));
 
     // The shortlist: by kind of thought, only what a layout can build, tags on each reference.
     const short = await callTool(studio, "v4_swipe_search", { batchId, thought: "swap", buildable: true, spread: true, limit: 5 });
@@ -242,6 +242,8 @@ describe("Engine v4: graphic layouts built in code", () => {
 
     expect(await callTool(studio, "ideas_save", { ...rules, batchId, ideas: remakes(() => PERSON) })).toMatchObject({ ok: false, error: expect.stringMatching(/real photo of a person.*buildable/) });
     expect(await callTool(studio, "ideas_save", { ...rules, batchId, ideas: remakes(() => REFS[0]!).map(({ remake: _r, ...idea }) => idea) })).toMatchObject({ ok: false, error: expect.stringMatching(/missing remake/) });
+    // The owner's failure (10-12-2026): a range of three models remade as one tin three times. The shape was kept and the reason lost.
+    expect(await callTool(studio, "ideas_save", { ...rules, batchId, ideas: remakes(() => REFS[0]!).map(({ carries: _c, ...idea }) => idea) })).toMatchObject({ ok: false, error: expect.stringMatching(/missing carries/) });
     expect((await callTool(studio, "ideas_save", { ...rules, batchId, ideas: remakes(() => REFS[0]!) })).ok).toBe(true);
     expect(await choose()).toMatchObject({ ok: false, error: expect.stringMatching(/different structure/) });
     const saved = await callTool(studio, "ideas_save", { ...rules, batchId, ideas: remakes((stage) => REFS[STAGES.indexOf(stage)]!).map((idea) => (idea.swipeRefId === REFS[0] ? { ...idea, shows: [] } : idea)) });

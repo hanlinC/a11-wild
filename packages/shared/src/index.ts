@@ -450,6 +450,8 @@ export interface Idea {
   formatArchetype?: V4FormatArchetype;
   /** v4 remake: in one line, the structure of the reference this idea keeps and how the brand's facts fill it. */
   remake?: string;
+  /** v4 remake: why the reference was made (what its picture shows that proves its words), and what in this ad's picture proves this ad's words. */
+  carries?: string;
 }
 
 export const INSIGHT_BASES = ["evidence", "interpretation", "hypothesis"] as const;
