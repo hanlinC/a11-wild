@@ -807,6 +807,16 @@ class Layout(unittest.TestCase):
                 ink = np.where((np.abs(band - (194, 83, 43)).sum(axis=2) > 200).sum(axis=1) > 2)[0]  # no letter of the words reaches under its line
                 self.assertLessEqual(abs(ink.min() - (y1 - y0 - 1 - ink.max())), 2, (ink.min(), y1 - y0 - 1 - ink.max()))
 
+    def test_the_note_of_an_offer_has_equal_space_above_and_below_its_letters(self):
+        """How it could fail: the pill of the offer sets its words by the font's own middle, which is not the middle of the letters."""
+        made = self.build("offer-anchor", "a", items={**LAYOUT_ITEMS["offer-anchor"], "note": "This is all in it"})
+        self.assertTrue(made["ok"], made)
+        plate = np.asarray(self.store.picture(made["imageKey"]).convert("RGB")).astype(int)
+        y0, y1 = round(0.89 * 1280), round(0.945 * 1280)
+        band = plate[y0:y1, 462:562]
+        ink = np.where((np.abs(band - (194, 83, 43)).sum(axis=2) > 200).sum(axis=1) > 2)[0]
+        self.assertLessEqual(abs(ink.min() - (y1 - y0 - 1 - ink.max())), 1, (ink.min(), y1 - y0 - 1 - ink.max()))
+
     def test_a_callout_layout_has_a_full_size_pack_and_draws_no_pointer_or_rule(self):
         """How it could fail (owner, 09-12-2026, the second redo boards): the pack is small in a narrow place, with half the picture
         empty; lines, dots and rules of the accent are drawn, which the owner reads as decoration."""
