@@ -157,6 +157,11 @@ class Plate:
             sys.exit(f"\"{text}\" does not fit its place in the {self.template} layout ({name}), in {lines} line(s) at a size a phone can read: write it shorter")
         block = step * (len(wrapped) - 1) + size
         top = y0 if valign == "top" else y1 - block if valign == "bottom" else (y0 + y1 - block) / 2
+        if valign not in ("top", "bottom"):
+            # The middle of the letters, not of the line: a line's height holds room under its base line for a g or a p, so words set
+            # by it sit low in a pill. The tall letters and the base line get equal space above and below.
+            tall = self.draw.textbbox((0, 0), "dhl", font=font, anchor="la")
+            top = (y0 + y1 - step * (len(wrapped) - 1) - tall[1] - tall[3]) / 2
         anchor, x = {"left": ("la", x0), "center": ("ma", (x0 + x1) / 2), "right": ("ra", x1)}[align]
         # A glyph can reach under its line (the g of 100g): the ink stays inside the place, so it keeps its gap to the next part.
         boxes = [self.draw.textbbox((x, top + i * step), line, font=font, anchor=anchor) for i, line in enumerate(wrapped)]
@@ -372,7 +377,8 @@ def pill(p, place, text, fill, colour, align, parent=None):
     lc = abs(headline.apca_lc(colour, fill))
     if lc < MIN_LC:
         sys.exit(f"the note is hard to read: {'%02X%02X%02X' % colour} on {'%02X%02X%02X' % fill} gives APCA Lc {lc:.0f}, under {MIN_LC}. Choose colours of more contrast")
-    p.draw.text(((box[0] + box[2]) / 2, (y0 + y1) / 2), text, font=font, fill=colour, anchor="mm")
+    tall = p.draw.textbbox((0, 0), "dhl", font=font, anchor="ls")
+    p.draw.text(((box[0] + box[2]) / 2, (y0 + y1 - tall[1] - tall[3]) / 2), text, font=font, fill=colour, anchor="ms")
 
 
 def offer_anchor(p, v, pieces, items):
