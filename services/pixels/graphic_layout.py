@@ -522,6 +522,7 @@ def social_proof(p, v, pieces, items):
 # A remake of one winning ad (owner, 09-12-2026): the agent looks at the reference and writes its structure as parts with places.
 HEAD_GAP = 0.035  # the words of the ad stay this far (x the picture height) from a pack: the headline is well clear of the product
 CUT_INSIDE = 0.6  # a pack cut by the picture edge keeps this share of itself in the picture, so it is still the product
+ROUND_GAP = 0.03  # words set on a circle stay this far (x the picture width) inside its edge, at every corner of their place
 LEAST_TEXT = 0.018  # the least size of any printed text, x the picture height
 FINAL_HEIGHT = 1920
 MOST_UPSCALE = 3.0  # a cutout drawn larger than this many times its photo (at the final's size) is soft
@@ -552,6 +553,7 @@ class Remake:
     def __init__(self, plate, pieces):
         self.p, self.pieces = plate, pieces
         self.panels = []  # (name, box in px)
+        self.circles = {}  # name: its box in px
         self.packs = []  # (name, mask at a quarter of the plate, group, cut)
         self.grounds = []  # the boxes of ground words: no text stands on them
         self.k = 4
@@ -575,6 +577,16 @@ class Remake:
             if inside and (found is None or (panel[2] - panel[0]) * (panel[3] - panel[1]) < found[1]):
                 found = (name, (panel[2] - panel[0]) * (panel[3] - panel[1]))
         return found[0] if found else None
+
+    def round_fit(self, name, box, parent):
+        """Words on a circle stand well inside it: the round edge comes nearest at the corners of their place (owner, 10-12-2026)."""
+        circle = self.circles.get(parent)
+        if not circle:
+            return
+        cx, cy, r = (circle[0] + circle[2]) / 2, (circle[1] + circle[3]) / 2, (circle[2] - circle[0]) / 2
+        far = max(((x - cx) ** 2 + (y - cy) ** 2) ** 0.5 for x in (box[0], box[2]) for y in (box[1], box[3]))
+        if far > r - ROUND_GAP * self.p.W:
+            sys.exit(f"the {name} comes closer to the round edge of the {parent} than {100 * ROUND_GAP:.0f}% of the width: make the place narrower or move it towards the middle of the circle, so the words are not pressed against its sides")
 
     def fill_under(self, box):
         return self.p.ground(box)
@@ -678,6 +690,7 @@ class Remake:
                 side = min(box[2] - box[0], box[3] - box[1])
                 box = (box[0], box[1], box[0] + side, box[1] + side)
                 p.draw.ellipse(box, fill=fill)
+                self.circles[name] = box
             else:
                 p.draw.rounded_rectangle(box, radius=round(number_of(part, "radius", name, 0, 0.08, 0.02) * p.H), fill=fill)
             self.panels.append((name, box))
@@ -760,6 +773,7 @@ def compose(spec, out):
         sys.exit("the place of the words has too little contrast with the colour of the words: choose another colour role or another place")
     if (area[3] - area[1]) < 0.12 or (area[2] - area[0]) < 0.3:
         sys.exit("the place of the words is too small for a headline a phone can read: give it 30% of the width and 12% of the height or more")
+    remake.round_fit("place of the words", box, parent)
     plate.part("place of the words", box, parent)
     width, height = number_of(logo, "width", "logo", 0.12, 0.5, LOGO_WIDTH), number_of(logo, "height", "logo", 0.03, 0.14, LOGO[1])
     left, top = number_of(logo, "x", "logo", 0, 1 - 0.12), number_of(logo, "top", "logo", 0, 0.95)

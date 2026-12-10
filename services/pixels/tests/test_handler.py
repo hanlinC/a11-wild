@@ -776,6 +776,8 @@ class Layout(unittest.TestCase):
             ("ground words under the headline", self.remake([{"kind": "repeat", "text": "One a day", "at": [0.075, 0.2, 0.5, 0.6], "rows": 4}, {**pack, "cx": 0.8}]), "words set as ground"),
             ("a colour that is no role", self.remake([pack, {"kind": "panel", "at": [0.1, 0.5, 0.4, 0.7], "colour": "FF0000"}]), "named by role"),
             ("no pack", self.remake([{"kind": "panel", "at": [0.1, 0.5, 0.4, 0.7]}]), "shows the real pack"),
+            # Owner, 10-12-2026, the MoveOn "750,000 people" drafts: the headline was pressed against the sides of its circle.
+            ("words against the sides of a circle", self.remake([{"kind": "circle", "at": [0.06, 0.03, 0.94, 0.73]}, {**pack, "cx": 0.5, "base": 0.95, "height": 0.3, "turn": 0}], words=(0.14, 0.14, 0.86, 0.42)), "round edge"),
         ):
             with self.subTest(name):
                 self.assertFalse(bad["ok"], name)
@@ -785,6 +787,8 @@ class Layout(unittest.TestCase):
         alone = self.remake([{"kind": "repeat", "text": "One a day", "at": [0.075, 0.42, 0.9, 0.8], "rows": 4, "align": "left"},
                              {"kind": "text", "text": "One sachet a day.", "at": [0.075, 0.82, 0.6, 0.86], "size": 0.026, "lines": 1}], products=[])
         self.assertTrue(alone["ok"], alone)
+        round_ = self.remake([{"kind": "circle", "at": [0.06, 0.03, 0.94, 0.73]}, {**pack, "cx": 0.5, "base": 0.95, "height": 0.3, "turn": 0}], words=(0.23, 0.2, 0.77, 0.44))
+        self.assertTrue(round_["ok"], round_)
         stack = self.remake([{**pack, "cx": 0.6, "group": "s"}, {**pack, "cx": 0.78, "group": "s"}])
         self.assertTrue(stack["ok"], stack)
 
