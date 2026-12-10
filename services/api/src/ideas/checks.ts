@@ -43,11 +43,13 @@ export const namesOffer = (text: string): boolean => OFFER.test(text);
 /** A number as written: "58.90", "1,000", "10". */
 const NUMBER = /\d+(?:[.,]\d+)*/g;
 const plain = (text: string) => text.replace(/(\d),(?=\d{3})/g, "$1");
+/** One number, however it is written: "9.00" and "9" are the same price (owner's batch, 09-12-2026: the page says S$9.00 and the ad says S$9). */
+const same = (number: string) => (/^\d+\.\d+$/.test(number) ? number.replace(/\.?0+$/, "") : number);
 
 /** The numbers in the words that no named fact holds. A number a fact does not prove is not printed. */
 export function unprovenNumbers(words: string, facts: Pick<Fact, "claim" | "quote">[]): string[] {
-  const proof = new Set(facts.flatMap((fact) => plain(`${fact.claim} ${fact.quote}`).match(NUMBER) ?? []));
-  return [...new Set(plain(words).match(NUMBER) ?? [])].filter((number) => !proof.has(number));
+  const proof = new Set(facts.flatMap((fact) => plain(`${fact.claim} ${fact.quote}`).match(NUMBER) ?? []).map(same));
+  return [...new Set(plain(words).match(NUMBER) ?? [])].filter((number) => !proof.has(same(number)));
 }
 
 export interface Words {
